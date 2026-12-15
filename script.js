@@ -1,0 +1,1896 @@
+const PROXY_API_URL = "你的_CLOUDFLARE_WORKER_網址";
+
+/* ============================================================================
+ * 東華返鄉快車｜前端主程式
+ * ============================================================================
+ *
+ *  【部署設定】把上面的網址換成你的 Cloudflare Worker 網址即可查真實餘票。
+ *  例如：const PROXY_API_URL = "https://ndhu-tra-proxy.yourname.workers.dev";
+ *
+ *  若尚未設定，前端會自動使用內建展示資料，Live Demo 不會空白或報錯。
+ * ==========================================================================*/
+
+/* ============================================================================
+ * 常數與資料
+ * ==========================================================================*/
+const STORAGE_KEYS = {
+  route: 'ndhu_tra_route_v3',
+  watchlist: 'ndhu_tra_watchlist_v3',
+};
+
+const OFFICIAL_BOOKING_URL =
+  'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip123/query';
+
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+/**
+ * 台鐵官方車站代碼（TDX StationID）。
+ * 注意：志學是 6240、鳳山是 4440；7150 是冬山、4410 是民族。
+ */
+const STATION_GROUPS = [
+  {
+    label: '北北基',
+    stations: [
+      ['0900', '基隆'],
+      ['0920', '八堵'],
+      ['0930', '七堵'],
+      ['0960', '汐止'],
+      ['0980', '南港'],
+      ['0990', '松山'],
+      ['1000', '台北'],
+      ['1010', '萬華'],
+      ['1020', '板橋'],
+      ['1040', '樹林'],
+      ['1070', '鶯歌'],
+      ['7360', '瑞芳'],
+      ['7290', '福隆'],
+    ],
+  },
+  {
+    label: '桃竹苗',
+    stations: [
+      ['1080', '桃園'],
+      ['1100', '中壢'],
+      ['1120', '楊梅'],
+      ['1160', '湖口'],
+      ['1170', '新豐'],
+      ['1180', '竹北'],
+      ['1210', '新竹'],
+      ['1250', '竹南'],
+      ['3160', '苗栗'],
+      ['3190', '三義'],
+    ],
+  },
+  {
+    label: '中彰投',
+    stations: [
+      ['3220', '后里'],
+      ['3230', '豐原'],
+      ['3250', '潭子'],
+      ['3300', '台中'],
+      ['3340', '新烏日'],
+      ['3360', '彰化'],
+      ['3390', '員林'],
+      ['3420', '田中'],
+      ['3430', '二水'],
+    ],
+  },
+  {
+    label: '雲嘉南',
+    stations: [
+      ['3450', '林內'],
+      ['3470', '斗六'],
+      ['3480', '斗南'],
+      ['4050', '大林'],
+      ['4060', '民雄'],
+      ['4080', '嘉義'],
+      ['4120', '新營'],
+      ['4150', '隆田'],
+      ['4170', '善化'],
+      ['4200', '永康'],
+      ['4220', '台南'],
+      ['4250', '保安'],
+    ],
+  },
+  {
+    label: '高屏',
+    stations: [
+      ['4310', '岡山'],
+      ['4320', '橋頭'],
+      ['4330', '楠梓'],
+      ['4340', '新左營'],
+      ['4400', '高雄'],
+      ['4440', '鳳山'],
+      ['5000', '屏東'],
+      ['5050', '潮州'],
+      ['5120', '枋寮'],
+    ],
+  },
+  {
+    label: '宜花東',
+    stations: [
+      ['7210', '礁溪'],
+      ['7230', '頭城'],
+      ['7190', '宜蘭'],
+      ['7160', '羅東'],
+      ['7150', '冬山'],
+      ['7130', '蘇澳新'],
+      ['7030', '新城'],
+      ['7060', '和平'],
+      ['7000', '花蓮'],
+      ['6250', '吉安'],
+      ['6240', '志學'],
+      ['6220', '壽豐'],
+      ['6180', '鳳林'],
+      ['6160', '光復'],
+      ['6130', '瑞穗'],
+      ['6110', '玉里'],
+      ['6050', '關山'],
+      ['6070', '池上'],
+      ['6000', '台東'],
+      ['5220', '太麻里'],
+      ['5230', '知本'],
+    ],
+  },
+];
+
+const STATION_MAP = new Map();
+for (const group of STATION_GROUPS) {
+  for (const [id, name] of group.stations) STATION_MAP.set(id, name);
+}
+
+const QUICK_ROUTES = [
+  { origin: '6240', destination: '4440', label: '志學 ➔ 鳳山' },
+  { origin: '4440', destination: '6240', label: '鳳山 ➔ 志學' },
+  { origin: '6240', destination: '1000', label: '志學 ➔ 台北' },
+  { origin: '1000', destination: '6240', label: '台北 ➔ 志學' },
+  { origin: '7000', destination: '4400', label: '花蓮 ➔ 高雄' },
+];
+
+/* ============================================================================
+ * 前端內建展示時刻表（沒有 Worker 或連線失敗時使用）
+ * ==========================================================================*/
+const LOCAL_MOCK_SCHEDULES = {
+  '6240-4440': [
+    { trainNo: '308', trainType: '新自強 EMU3000', dep: '08:12', arr: '12:48', via: '經南迴線' },
+    { trainNo: '318', trainType: '一般自強', dep: '11:24', arr: '16:35', via: '經南迴線' },
+    { trainNo: '324', trainType: '新自強 EMU3000', dep: '14:06', arr: '18:38', via: '經南迴線' },
+    { trainNo: '332', trainType: '新自強 EMU3000', dep: '17:18', arr: '21:50', via: '經南迴線' },
+    { trainNo: '708', trainType: '莒光號', dep: '19:05', arr: '00:42', via: '經南迴線' },
+  ],
+  '4440-6240': [
+    { trainNo: '303', trainType: '新自強 EMU3000', dep: '07:20', arr: '11:54', via: '經南迴線' },
+    { trainNo: '313', trainType: '一般自強', dep: '10:42', arr: '15:52', via: '經南迴線' },
+    { trainNo: '323', trainType: '新自強 EMU3000', dep: '14:15', arr: '18:49', via: '經南迴線' },
+    { trainNo: '327', trainType: '新自強 EMU3000', dep: '16:50', arr: '21:26', via: '經南迴線' },
+  ],
+  '6240-1000': [
+    { trainNo: '411', trainType: '新自強 EMU3000', dep: '07:45', arr: '10:32', via: '經北迴線' },
+    { trainNo: '421', trainType: '普悠瑪', dep: '10:55', arr: '13:34', via: '經北迴線' },
+    { trainNo: '431', trainType: '太魯閣', dep: '13:48', arr: '16:28', via: '經北迴線' },
+    { trainNo: '439', trainType: '普悠瑪', dep: '16:40', arr: '19:18', via: '經北迴線' },
+    { trainNo: '445', trainType: '新自強 EMU3000', dep: '19:22', arr: '22:08', via: '經北迴線' },
+    { trainNo: '251', trainType: '一般自強', dep: '20:30', arr: '23:45', via: '經北迴線' },
+  ],
+  '1000-6240': [
+    { trainNo: '408', trainType: '太魯閣', dep: '07:40', arr: '10:19', via: '經北迴線' },
+    { trainNo: '418', trainType: '新自強 EMU3000', dep: '10:15', arr: '13:02', via: '經北迴線' },
+    { trainNo: '426', trainType: '普悠瑪', dep: '13:20', arr: '15:58', via: '經北迴線' },
+    { trainNo: '438', trainType: '新自強 EMU3000', dep: '17:50', arr: '20:36', via: '經北迴線' },
+    { trainNo: '448', trainType: '普悠瑪', dep: '19:55', arr: '22:34', via: '經北迴線' },
+  ],
+  '7000-4400': [
+    { trainNo: '306', trainType: '新自強 EMU3000', dep: '07:10', arr: '12:02', via: '經南迴線' },
+    { trainNo: '318', trainType: '一般自強', dep: '11:08', arr: '16:48', via: '經南迴線' },
+    { trainNo: '324', trainType: '新自強 EMU3000', dep: '13:50', arr: '18:50', via: '經南迴線' },
+    { trainNo: '332', trainType: '新自強 EMU3000', dep: '17:02', arr: '22:02', via: '經南迴線' },
+    { trainNo: '372', trainType: '莒光號', dep: '18:35', arr: '00:25', via: '經南迴線' },
+  ],
+  '4400-7000': [
+    { trainNo: '303', trainType: '新自強 EMU3000', dep: '07:08', arr: '12:08', via: '經南迴線' },
+    { trainNo: '313', trainType: '一般自強', dep: '10:30', arr: '16:08', via: '經南迴線' },
+    { trainNo: '323', trainType: '新自強 EMU3000', dep: '14:02', arr: '19:03', via: '經南迴線' },
+    { trainNo: '327', trainType: '新自強 EMU3000', dep: '16:38', arr: '21:40', via: '經南迴線' },
+  ],
+  '7000-1000': [
+    { trainNo: '411', trainType: '新自強 EMU3000', dep: '07:45', arr: '10:20', via: '經北迴線' },
+    { trainNo: '421', trainType: '普悠瑪', dep: '10:55', arr: '13:30', via: '經北迴線' },
+    { trainNo: '431', trainType: '太魯閣', dep: '13:48', arr: '16:20', via: '經北迴線' },
+    { trainNo: '439', trainType: '普悠瑪', dep: '16:40', arr: '19:10', via: '經北迴線' },
+    { trainNo: '445', trainType: '新自強 EMU3000', dep: '19:22', arr: '21:55', via: '經北迴線' },
+  ],
+  '1000-7000': [
+    { trainNo: '408', trainType: '太魯閣', dep: '07:40', arr: '10:05', via: '經北迴線' },
+    { trainNo: '426', trainType: '普悠瑪', dep: '13:20', arr: '15:50', via: '經北迴線' },
+    { trainNo: '438', trainType: '新自強 EMU3000', dep: '17:50', arr: '20:20', via: '經北迴線' },
+    { trainNo: '448', trainType: '普悠瑪', dep: '19:55', arr: '22:25', via: '經北迴線' },
+  ],
+  '1000-4400': [
+    { trainNo: '110', trainType: '新自強 EMU3000', dep: '06:30', arr: '10:30', via: '經西部幹線' },
+    { trainNo: '116', trainType: '一般自強', dep: '09:00', arr: '13:30', via: '經西部幹線' },
+    { trainNo: '120', trainType: '新自強 EMU3000', dep: '12:00', arr: '16:00', via: '經西部幹線' },
+    { trainNo: '124', trainType: '一般自強', dep: '15:30', arr: '20:00', via: '經西部幹線' },
+    { trainNo: '132', trainType: '新自強 EMU3000', dep: '18:00', arr: '22:00', via: '經西部幹線' },
+  ],
+  '4400-1000': [
+    { trainNo: '111', trainType: '新自強 EMU3000', dep: '06:30', arr: '10:30', via: '經西部幹線' },
+    { trainNo: '117', trainType: '一般自強', dep: '09:00', arr: '13:30', via: '經西部幹線' },
+    { trainNo: '121', trainType: '新自強 EMU3000', dep: '12:00', arr: '16:00', via: '經西部幹線' },
+    { trainNo: '125', trainType: '一般自強', dep: '15:30', arr: '20:00', via: '經西部幹線' },
+    { trainNo: '133', trainType: '新自強 EMU3000', dep: '18:00', arr: '22:00', via: '經西部幹線' },
+  ],
+};
+
+const LOCAL_MOCK_SEAT_OVERRIDES = {
+  '6240-4440': { '308': 'O', '318': 'L', '324': 'X', '332': 'X', '708': 'O' },
+  '4440-6240': { '303': 'O', '313': 'L', '323': 'X', '327': 'X' },
+  '6240-1000': { '411': 'O', '421': 'L', '431': 'O', '439': 'X', '445': 'L', '251': 'X' },
+  '1000-6240': { '408': 'O', '418': 'L', '426': 'X', '438': 'O', '448': 'X' },
+  '7000-4400': { '306': 'O', '318': 'L', '324': 'X', '332': 'X', '372': 'O' },
+  '4400-7000': { '303': 'O', '313': 'L', '323': 'X', '327': 'X' },
+};
+
+/* ============================================================================
+ * DOM
+ * ==========================================================================*/
+const originSelect = document.getElementById('origin-select');
+const destinationSelect = document.getElementById('destination-select');
+const swapBtn = document.getElementById('swap-btn');
+const dateInput = document.getElementById('travel-date');
+const timeSlotSelect = document.getElementById('time-slot');
+const trainTypeSelect = document.getElementById('train-type');
+const searchForm = document.getElementById('search-form');
+const searchSubmitBtn = document.getElementById('search-submit-btn');
+const refreshAllBtn = document.getElementById('refresh-all-btn');
+const quickPillBtns = Array.from(document.querySelectorAll('.pill-btn'));
+
+const routeSummaryEl = document.getElementById('route-summary');
+const heroStatusEl = document.getElementById('hero-status');
+
+const calcDateSummaryEl = document.getElementById('calc-date-summary');
+const bookingStatusBadge = document.getElementById('booking-status-badge');
+const firstOpenTimeEl = document.getElementById('first-open-time');
+const firstOpenNoteEl = document.getElementById('first-open-note');
+const secondReleaseTimeEl = document.getElementById('second-release-time');
+const copyReminderBtn = document.getElementById('copy-reminder-btn');
+
+const resultsSummaryEl = document.getElementById('results-summary');
+const dataSourcePill = document.getElementById('data-source-pill');
+const dataSourceBanner = document.getElementById('data-source-banner');
+const trainListEl = document.getElementById('train-list');
+
+const watchlistContainer = document.getElementById('watchlist-container');
+const watchlistCountEl = document.getElementById('watchlist-count');
+const resetDemoBtn = document.getElementById('reset-demo-btn');
+const clearWatchlistBtn = document.getElementById('clear-watchlist-btn');
+
+const toastContainer = document.getElementById('toast-container');
+
+/* ============================================================================
+ * 狀態
+ * ==========================================================================*/
+const state = {
+  origin: '6240',
+  destination: '4440',
+  date: '',
+  trains: [],
+  filteredTrains: [],
+  source: '',
+  isMock: false,
+  seatIsMock: false,
+  bookingOpen: true,
+  past: false,
+  warning: '',
+  lastUpdatedAt: '',
+  querying: false,
+  abortController: null,
+};
+
+let currentBooking = null;
+let watchlist = [];
+let dateQueryTimer = null;
+const noteSaveTimers = new Map();
+
+/* ============================================================================
+ * 通用工具
+ * ==========================================================================*/
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function hashString(input) {
+  let hash = 2166136261;
+  const text = String(input);
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function timeToMinutes(time) {
+  const match = String(time || '').match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return 0;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function minutesToDuration(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  if (hours <= 0) return `${mins}分鐘`;
+  return `${hours}小時${String(mins).padStart(2, '0')}分`;
+}
+
+function getStationName(id) {
+  return STATION_MAP.get(String(id)) || String(id || '');
+}
+
+function getRouteKey(origin = state.origin, destination = state.destination) {
+  return `${origin}-${destination}`;
+}
+
+/* ============================================================================
+ * 日期工具（全部以台灣日期字串處理，避免時區誤差）
+ * ==========================================================================*/
+const TW_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Taipei',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function taiwanDateString(date = new Date()) {
+  try {
+    const parts = TW_DATE_FORMATTER.formatToParts(date);
+    const pick = (type) => parts.find((part) => part.type === type)?.value || '';
+    return `${pick('year')}-${pick('month')}-${pick('day')}`;
+  } catch (_) {
+    const taiwanNow = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+    return dateStringFromUtc(taiwanNow);
+  }
+}
+
+function utcDateFromString(dateString) {
+  const [year, month, day] = String(dateString).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function dateStringFromUtc(date) {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function addDaysToDateString(dateString, days) {
+  const date = utcDateFromString(dateString);
+  date.setUTCDate(date.getUTCDate() + days);
+  return dateStringFromUtc(date);
+}
+
+function dayOfWeek(dateString) {
+  return utcDateFromString(dateString).getUTCDay();
+}
+
+function formatDateWithWeekday(dateString) {
+  if (!dateString) return '--';
+  const date = utcDateFromString(dateString);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}/${month}/${day}（週${WEEKDAYS[date.getUTCDay()]}）`;
+}
+
+function getDefaultTravelDate() {
+  const today = taiwanDateString();
+  const dow = dayOfWeek(today);
+  if (dow >= 1 && dow <= 4) return addDaysToDateString(today, 5 - dow);
+  return addDaysToDateString(today, 1);
+}
+
+function getFirstOpenDate(dateString) {
+  const dow = dayOfWeek(dateString);
+  let baseDate = dateString;
+  if (dow === 6) baseDate = addDaysToDateString(dateString, -1);
+  if (dow === 0) baseDate = addDaysToDateString(dateString, -2);
+  return addDaysToDateString(baseDate, -28);
+}
+
+function isPastDate(dateString) {
+  return dateString < taiwanDateString();
+}
+
+function isBookingOpen(dateString) {
+  if (isPastDate(dateString)) return false;
+  return taiwanDateString() >= getFirstOpenDate(dateString);
+}
+
+function calculateBooking(dateString) {
+  const today = taiwanDateString();
+  const firstOpen = getFirstOpenDate(dateString);
+  const secondRelease = addDaysToDateString(firstOpen, 2);
+  const past = dateString < today;
+  const open = !past && today >= firstOpen;
+  const daysUntilOpen = Math.max(
+    0,
+    Math.round((utcDateFromString(firstOpen) - utcDateFromString(today)) / 86400000)
+  );
+  const dow = dayOfWeek(dateString);
+
+  let weekendNote = '平日規則：乘車日前 28 天 00:00 開放訂票。';
+  if (dow === 6 || dow === 0) {
+    weekendNote = '週末規則：與同週週五一起開賣（週五多開放當週六、日）。';
+  } else if (dow === 5) {
+    weekendNote = '週五開賣：依乘車日前 28 天 00:00 開放，並可多開放當週六、日。';
+  }
+
+  return {
+    travelDate: dateString,
+    firstOpen,
+    secondRelease,
+    secondReleaseTime: '09:00',
+    past,
+    open,
+    daysUntilOpen,
+    weekendNote,
+  };
+}
+
+function formatIsoTime(isoString) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('zh-TW', {
+      timeZone: 'Asia/Taipei',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch (_) {
+    return '';
+  }
+}
+
+/* ============================================================================
+ * Toast 與剪貼簿
+ * ==========================================================================*/
+function showToast(message, type = 'info') {
+  if (!toastContainer) return;
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  toastContainer.appendChild(toast);
+
+  while (toastContainer.children.length > 4) {
+    toastContainer.firstElementChild?.remove();
+  }
+
+  window.setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(8px)';
+    window.setTimeout(() => toast.remove(), 220);
+  }, 3000);
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // fallback below
+    }
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-1000px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  let success = false;
+  try {
+    success = document.execCommand('copy');
+  } catch (_) {
+    success = false;
+  }
+  textarea.remove();
+  return success;
+}
+
+/* ============================================================================
+ * 車站下拉選單與路線
+ * ==========================================================================*/
+function populateStationSelect(select) {
+  select.innerHTML = '';
+  for (const group of STATION_GROUPS) {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = group.label;
+    for (const [id, name] of group.stations) {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = `${name} (${id})`;
+      optgroup.appendChild(option);
+    }
+    select.appendChild(optgroup);
+  }
+}
+
+function loadSavedRoute() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.route);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        STATION_MAP.has(String(parsed.origin)) &&
+        STATION_MAP.has(String(parsed.destination)) &&
+        String(parsed.origin) !== String(parsed.destination)
+      ) {
+        return { origin: String(parsed.origin), destination: String(parsed.destination) };
+      }
+    }
+  } catch (_) {
+    // ignore
+  }
+  return { origin: '6240', destination: '4440' };
+}
+
+function saveRoute() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEYS.route,
+      JSON.stringify({ origin: state.origin, destination: state.destination })
+    );
+  } catch (_) {
+    // ignore
+  }
+}
+
+function setRoute(origin, destination, options = {}) {
+  const { save = true, query = false } = options;
+  const nextOrigin = String(origin);
+  const nextDestination = String(destination);
+
+  if (!STATION_MAP.has(nextOrigin) || !STATION_MAP.has(nextDestination)) return false;
+  if (nextOrigin === nextDestination) {
+    showToast('出發站與抵達站不可相同', 'warn');
+    return false;
+  }
+
+  state.origin = nextOrigin;
+  state.destination = nextDestination;
+  originSelect.value = nextOrigin;
+  destinationSelect.value = nextDestination;
+
+  if (save) saveRoute();
+  updateQuickPills();
+  updateRouteSummary();
+  renderCalculator();
+  if (query) queryTrains({ reason: 'route-change' });
+  return true;
+}
+
+function updateQuickPills() {
+  for (const button of quickPillBtns) {
+    const active =
+      button.dataset.origin === state.origin &&
+      button.dataset.destination === state.destination;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+}
+
+function updateRouteSummary() {
+  const originName = getStationName(state.origin);
+  const destinationName = getStationName(state.destination);
+  routeSummaryEl.textContent = `${originName} ➔ ${destinationName}｜${formatDateWithWeekday(
+    state.date
+  )}`;
+}
+
+/* ============================================================================
+ * 28 天開賣日計算機
+ * ==========================================================================*/
+function renderCalculator() {
+  const dateString = dateInput.value || state.date || getDefaultTravelDate();
+  if (!dateString) return;
+
+  state.date = dateString;
+  const info = calculateBooking(dateString);
+  const originName = getStationName(state.origin);
+  const destinationName = getStationName(state.destination);
+
+  currentBooking = {
+    ...info,
+    dateString,
+    origin: state.origin,
+    destination: state.destination,
+    originName,
+    destinationName,
+  };
+
+  calcDateSummaryEl.textContent = `乘車日期：${formatDateWithWeekday(dateString)}｜${originName} ➔ ${destinationName}`;
+  firstOpenTimeEl.textContent = `${formatDateWithWeekday(info.firstOpen)} 00:00`;
+  firstOpenNoteEl.textContent = info.weekendNote;
+  secondReleaseTimeEl.textContent = `${formatDateWithWeekday(info.secondRelease)} 09:00`;
+
+  bookingStatusBadge.className = 'booking-badge';
+
+  if (info.past) {
+    bookingStatusBadge.classList.add('past');
+    bookingStatusBadge.textContent = '⚪ 乘車日期已過';
+  } else if (info.open) {
+    bookingStatusBadge.classList.add('open');
+    bookingStatusBadge.textContent = '🟢 已開放訂票（可查即時餘票）';
+  } else {
+    bookingStatusBadge.classList.add('upcoming');
+    const daysText = info.daysUntilOpen <= 1 ? '明天' : `還有 ${info.daysUntilOpen} 天`;
+    bookingStatusBadge.textContent = `🟠 尚未開賣（距離開賣${daysText}）`;
+  }
+
+  updateRouteSummary();
+}
+
+/* ============================================================================
+ * 車種與餘票呈現
+ * ==========================================================================*/
+function normalizeTrainType(name) {
+  const text = String(name || '');
+  if (/普悠瑪/.test(text)) return { type: '普悠瑪', group: 'new-tze-chiang', isReserved: true };
+  if (/太魯閣/.test(text)) return { type: '太魯閣', group: 'new-tze-chiang', isReserved: true };
+  if (/3000|EMU3000/i.test(text)) {
+    return { type: '新自強 EMU3000', group: 'new-tze-chiang', isReserved: true };
+  }
+  if (/自強/.test(text)) return { type: '一般自強', group: 'tze-chiang', isReserved: true };
+  if (/莒光/.test(text)) return { type: '莒光號', group: 'chu-kuang', isReserved: true };
+  if (/區間快/.test(text)) return { type: '區間快', group: 'local', isReserved: false };
+  if (/區間/.test(text)) return { type: '區間車', group: 'local', isReserved: false };
+  if (/復興/.test(text)) return { type: '復興號', group: 'local', isReserved: false };
+  return { type: text || '其他列車', group: 'other', isReserved: false };
+}
+
+function getTrainBadgeClass(train) {
+  const text = `${train.trainType || ''}`;
+  if (/普悠瑪/.test(text)) return 'badge-puyuma';
+  if (/太魯閣/.test(text)) return 'badge-taroko';
+  if (/3000|EMU3000/i.test(text)) return 'badge-emu3000';
+  if (/莒光/.test(text)) return 'badge-chu-kuang';
+  if (/自強/.test(text)) return 'badge-tze-chiang';
+  if (train.group === 'local') return 'badge-local';
+  return 'badge-other';
+}
+
+function getSeatPresentation(train) {
+  if (!train.isReserved) {
+    return { key: 'free', icon: '🎫', text: '自由座（不對號）', className: 'seat-free' };
+  }
+
+  if (train.seatStatus === 'O') {
+    return { key: 'available', icon: '🟢', text: '尚有餘票', className: 'seat-available' };
+  }
+  if (train.seatStatus === 'L') {
+    return { key: 'limited', icon: '🟡', text: '座位緊張', className: 'seat-limited' };
+  }
+  if (train.seatStatus === 'X') {
+    return { key: 'soldout', icon: '🔴', text: '已售完（建議盯票撿漏）', className: 'seat-soldout' };
+  }
+
+  const workerText = String(train.seatStatusText || '').replace(/^⚪\s*/, '').trim();
+  if (workerText && workerText !== '尚未開放訂票') {
+    return { key: 'unknown', icon: '⚪', text: workerText, className: 'seat-closed' };
+  }
+  return { key: 'closed', icon: '⚪', text: '尚未開放訂票', className: 'seat-closed' };
+}
+
+function normalizeTrain(raw) {
+  const trainType = String(raw.trainType || raw.trainTypeName || '列車');
+  const typeInfo = normalizeTrainType(trainType);
+  const dep = String(raw.dep || raw.departureTime || '');
+  const arr = String(raw.arr || raw.arrivalTime || '');
+  const depMinutes = timeToMinutes(dep);
+  const arrMinutes = timeToMinutes(arr);
+
+  return {
+    trainNo: String(raw.trainNo || '').trim(),
+    trainType: typeInfo.type || trainType,
+    group: raw.group || typeInfo.group,
+    isReserved:
+      typeof raw.isReserved === 'boolean' ? raw.isReserved : typeInfo.isReserved,
+    dep,
+    arr,
+    arrNextDay: Boolean(raw.arrNextDay || arrMinutes < depMinutes),
+    duration:
+      raw.duration ||
+      minutesToDuration(
+        arrMinutes >= depMinutes ? arrMinutes - depMinutes : arrMinutes + 1440 - depMinutes
+      ),
+    via: raw.via || '',
+    startingStation: raw.startingStation || '',
+    endingStation: raw.endingStation || '',
+    seatStatus: ['O', 'L', 'X'].includes(raw.seatStatus) ? raw.seatStatus : null,
+    seatStatusText: raw.seatStatusText || '',
+    price:
+      raw.price === null || raw.price === undefined || raw.price === ''
+        ? null
+        : Number.isFinite(Number(raw.price)) && Number(raw.price) > 0
+          ? Number(raw.price)
+          : null,
+    seatUpdatedAt: raw.seatUpdatedAt || '',
+    isMock: Boolean(raw.isMock),
+    seatIsMock: Boolean(raw.seatIsMock),
+    note: raw.note || '',
+  };
+}
+
+function getFilteredTrains(trains) {
+  const slot = timeSlotSelect.value;
+  const type = trainTypeSelect.value;
+
+  return trains.filter((train) => {
+    const hour = Number(String(train.dep).split(':')[0]);
+    let timeOk = true;
+    if (slot === 'morning') timeOk = hour >= 6 && hour < 12;
+    else if (slot === 'afternoon') timeOk = hour >= 12 && hour < 18;
+    else if (slot === 'evening') timeOk = hour >= 18 && hour < 24;
+
+    const typeOk = type === 'all' || train.group === type;
+    return timeOk && typeOk;
+  });
+}
+
+/* ============================================================================
+ * 本機展示資料
+ * ==========================================================================*/
+function getLocalMockSeatStatus(trainNo, dateString, origin, destination) {
+  const override = LOCAL_MOCK_SEAT_OVERRIDES[`${origin}-${destination}`]?.[String(trainNo)];
+  if (override) return override;
+
+  const hash = hashString(`${trainNo}|${dateString}|${origin}|${destination}`) % 100;
+  if (hash < 45) return 'O';
+  if (hash < 65) return 'L';
+  return 'X';
+}
+
+function inferVia(origin, destination) {
+  const originId = Number(origin);
+  const destinationId = Number(destination);
+  const east = (id) => id >= 6000 && id <= 7390;
+  const south = (id) => id >= 4000 && id <= 5230;
+  const north = (id) => id >= 900 && id <= 1250;
+
+  if (east(originId) && east(destinationId)) return '經東部幹線';
+  if ((east(originId) || east(destinationId)) && (south(originId) || south(destinationId))) {
+    return '經南迴線';
+  }
+  if ((east(originId) || east(destinationId)) && (north(originId) || north(destinationId))) {
+    return '經北迴線';
+  }
+  if ((north(originId) || north(destinationId)) && (south(originId) || south(destinationId))) {
+    return '經西部幹線';
+  }
+  return '直達';
+}
+
+function generateLocalMockSchedule(origin, destination) {
+  const seed = hashString(`${origin}-${destination}`);
+  const templates = [
+    { dep: '06:50', type: '新自強 EMU3000', baseMinutes: 210 },
+    { dep: '09:35', type: '一般自強', baseMinutes: 240 },
+    { dep: '12:40', type: '新自強 EMU3000', baseMinutes: 220 },
+    { dep: '16:15', type: '普悠瑪', baseMinutes: 200 },
+    { dep: '19:25', type: '莒光號', baseMinutes: 300 },
+  ];
+
+  return templates.map((template, index) => {
+    const depMinutes = timeToMinutes(template.dep) + ((seed + index * 17) % 25);
+    const durationMinutes = Math.max(
+      45,
+      template.baseMinutes + ((seed + index * 11) % 40) - 20
+    );
+    const arrMinutes = (depMinutes + durationMinutes) % 1440;
+    const dep = `${String(Math.floor(depMinutes / 60) % 24).padStart(2, '0')}:${String(
+      depMinutes % 60
+    ).padStart(2, '0')}`;
+    const arr = `${String(Math.floor(arrMinutes / 60)).padStart(2, '0')}:${String(
+      arrMinutes % 60
+    ).padStart(2, '0')}`;
+
+    return {
+      trainNo: String(100 + ((seed + index * 37) % 280)),
+      trainType: template.type,
+      dep,
+      arr,
+      via: inferVia(origin, destination),
+    };
+  });
+}
+
+function buildLocalMockPayload(origin, destination, dateString, reason) {
+  const key = `${origin}-${destination}`;
+  const schedule = LOCAL_MOCK_SCHEDULES[key] || generateLocalMockSchedule(origin, destination);
+  const bookingOpen = isBookingOpen(dateString);
+  const past = isPastDate(dateString);
+  const originName = getStationName(origin);
+  const destinationName = getStationName(destination);
+
+  const trains = schedule.map((raw) => {
+    const typeInfo = normalizeTrainType(raw.trainType);
+    const depMinutes = timeToMinutes(raw.dep);
+    let arrMinutes = timeToMinutes(raw.arr);
+    let arrNextDay = false;
+    if (arrMinutes < depMinutes) {
+      arrMinutes += 1440;
+      arrNextDay = true;
+    }
+
+    let seatStatus = null;
+    let seatStatusText = '🎫 自由座（不對號）';
+
+    if (typeInfo.isReserved) {
+      if (past) {
+        seatStatusText = '⚪ 乘車日期已過';
+      } else if (!bookingOpen) {
+        seatStatusText = '⚪ 尚未開放訂票';
+      } else {
+        seatStatus = getLocalMockSeatStatus(raw.trainNo, dateString, origin, destination);
+        seatStatusText =
+          seatStatus === 'O'
+            ? '🟢 尚有餘票'
+            : seatStatus === 'L'
+              ? '🟡 座位緊張'
+              : '🔴 已售完（建議盯票撿漏）';
+      }
+    }
+
+    return {
+      trainNo: String(raw.trainNo),
+      trainType: typeInfo.type,
+      group: typeInfo.group,
+      isReserved: typeInfo.isReserved,
+      dep: raw.dep,
+      arr: raw.arr,
+      arrNextDay,
+      duration: minutesToDuration(arrMinutes - depMinutes),
+      via: raw.via || inferVia(origin, destination),
+      startingStation: originName,
+      endingStation: destinationName,
+      seatStatus,
+      seatStatusText,
+      price: null,
+      seatUpdatedAt: '',
+      isMock: true,
+      seatIsMock: true,
+      note: '前端內建展示班次',
+    };
+  });
+
+  return {
+    ok: true,
+    source: 'local-mock',
+    isMock: true,
+    seatIsMock: true,
+    bookingOpen,
+    past,
+    route: { origin, destination, originName, destinationName },
+    date: dateString,
+    firstOpenDate: getFirstOpenDate(dateString),
+    count: trains.length,
+    updatedAt: new Date().toISOString(),
+    warning:
+      reason ||
+      '目前使用前端內建展示資料。部署 Cloudflare Worker 並填入 PROXY_API_URL 後，即可查台鐵即時餘票。',
+    mockReason: reason || 'front-end demo mode',
+    trains,
+  };
+}
+
+/* ============================================================================
+ * 查詢 Worker
+ * ==========================================================================*/
+function getProxyBaseUrl() {
+  const raw = String(PROXY_API_URL || '').trim().replace(/\/+$/, '');
+  if (!raw || raw.includes('你的') || !/^https?:\/\//i.test(raw)) return '';
+  return raw;
+}
+
+function isProxyConfigured() {
+  return Boolean(getProxyBaseUrl());
+}
+
+async function fetchWithTimeout(url, timeoutMs, externalSignal) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  const abortFromOutside = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', abortFromOutside, { once: true });
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (_) {
+      data = null;
+    }
+
+    if (!response.ok) {
+      const message = data?.error || `HTTP ${response.status}`;
+      const error = new Error(message);
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+    if (!data) throw new Error('Worker 回傳非 JSON 格式');
+    return data;
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      const timeoutError = new Error('查詢逾時，請稍後再試');
+      timeoutError.name = 'AbortError';
+      throw timeoutError;
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', abortFromOutside);
+  }
+}
+
+async function queryTrains(options = {}) {
+  const { refresh = false, reason = 'manual' } = options;
+  const dateString = dateInput.value || state.date;
+  const origin = originSelect.value || state.origin;
+  const destination = destinationSelect.value || state.destination;
+
+  if (!dateString) {
+    showToast('請先選擇乘車日期', 'warn');
+    dateInput.focus();
+    return;
+  }
+  if (origin === destination) {
+    showToast('出發站與抵達站不可相同', 'warn');
+    return;
+  }
+
+  state.date = dateString;
+  state.origin = origin;
+  state.destination = destination;
+  state.querying = true;
+  saveRoute();
+  updateQuickPills();
+  updateRouteSummary();
+  renderCalculator();
+
+  if (state.abortController) state.abortController.abort();
+  const controller = new AbortController();
+  state.abortController = controller;
+
+  setLoadingState(true);
+  renderLoading();
+  updateHeroStatus();
+
+  try {
+    let payload = null;
+    const proxyBase = getProxyBaseUrl();
+
+    if (proxyBase) {
+      const url = new URL(proxyBase);
+      url.searchParams.set('origin', origin);
+      url.searchParams.set('destination', destination);
+      url.searchParams.set('date', dateString);
+      if (refresh) url.searchParams.set('refresh', '1');
+
+      payload = await fetchWithTimeout(url.toString(), 30000, controller.signal);
+
+      if (!payload || !payload.ok || !Array.isArray(payload.trains)) {
+        throw new Error(payload?.error || 'Worker 回傳格式異常');
+      }
+    } else {
+      payload = buildLocalMockPayload(
+        origin,
+        destination,
+        dateString,
+        '尚未設定 PROXY_API_URL，目前使用前端內建展示資料。'
+      );
+    }
+
+    if (controller.signal.aborted) return;
+
+    applyPayload(payload, proxyBase ? 'worker' : 'local');
+  } catch (error) {
+    if (controller.signal.aborted || error.name === 'AbortError') {
+      if (controller.signal.aborted) return;
+    }
+
+    const fallbackReason = isProxyConfigured()
+      ? `Worker 連線失敗（${error.message}），已切換為前端展示資料。`
+      : '尚未設定 PROXY_API_URL，目前使用前端內建展示資料。';
+    const payload = buildLocalMockPayload(origin, destination, dateString, fallbackReason);
+
+    if (!controller.signal.aborted) {
+      applyPayload(payload, 'local');
+      showToast('即時連線失敗，已使用展示資料，畫面不會中斷', 'warn');
+    }
+  } finally {
+    if (state.abortController === controller) {
+      state.abortController = null;
+      state.querying = false;
+      setLoadingState(false);
+      updateHeroStatus();
+      renderSourceDisplay();
+    }
+  }
+}
+
+function applyPayload(payload, mode) {
+  state.trains = (payload.trains || []).map(normalizeTrain).filter((train) => train.trainNo);
+  state.source =
+    payload.source || (mode === 'local' ? 'local-mock' : isProxyConfigured() ? 'tdx' : 'local-mock');
+  state.isMock = Boolean(payload.isMock);
+  state.seatIsMock = Boolean(payload.seatIsMock);
+  state.bookingOpen = payload.bookingOpen !== false;
+  state.past = Boolean(payload.past);
+  state.warning = payload.warning || payload.mockReason || '';
+  state.lastUpdatedAt = payload.updatedAt || new Date().toISOString();
+
+  if (payload.route?.originName) {
+    // Worker 回傳的名稱可作為輔助，但畫面仍以本地車站表為準
+  }
+
+  renderResults();
+  updateHeroStatus();
+  renderSourceDisplay();
+}
+
+function setLoadingState(loading) {
+  searchSubmitBtn.disabled = loading;
+  searchSubmitBtn.textContent = loading ? '查詢中...' : '查詢即時餘票';
+  refreshAllBtn.disabled = loading;
+  if (loading) {
+    dataSourcePill.className = 'source-pill loading';
+    dataSourcePill.textContent = '⏳ 查詢中';
+  }
+}
+
+function renderLoading() {
+  resultsSummaryEl.textContent = `正在向 TDX 查詢 ${getStationName(
+    state.origin
+  )} ➔ ${getStationName(state.destination)} 的即時餘票...`;
+  trainListEl.setAttribute('aria-busy', 'true');
+  trainListEl.innerHTML = `
+    <div class="loading-panel">
+      <div class="spinner" aria-hidden="true"></div>
+      <h3>正在連線 TDX 台鐵資料</h3>
+      <p>即時餘票 API 需要向臺鐵公司查詢，通常需要 5–15 秒。</p>
+      <span class="loading-hint">若 TDX 暫時無回應，系統會自動切換備援模擬資料。</span>
+    </div>
+  `;
+  dataSourceBanner.hidden = true;
+}
+
+/* ============================================================================
+ * 班次渲染
+ * ==========================================================================*/
+function renderResults() {
+  const filtered = getFilteredTrains(state.trains);
+  state.filteredTrains = filtered;
+
+  trainListEl.setAttribute('aria-busy', 'false');
+  updateResultsSummary(filtered);
+  renderSourceDisplay();
+
+  if (state.trains.length === 0) {
+    trainListEl.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🚧</div>
+        <h3>目前查無直達班次</h3>
+        <p>請確認起訖站或日期，或改選其他鄰近車站試試看。</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    trainListEl.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔎</div>
+        <h3>篩選條件下沒有符合的班次</h3>
+        <p>試著把「出發時段」或「車種篩選」調整為全部，就能看到更多班次。</p>
+      </div>
+    `;
+    return;
+  }
+
+  trainListEl.innerHTML = filtered.map(renderTrainCard).join('');
+}
+
+function updateResultsSummary(filtered) {
+  const sourceLabel = getSourceLabel(state.source, state.isMock, state.seatIsMock);
+  const filterActive =
+    timeSlotSelect.value !== 'all' || trainTypeSelect.value !== 'all';
+  const filterText = filterActive ? '（已套用篩選）' : '';
+
+  resultsSummaryEl.textContent = `${getStationName(state.origin)} ➔ ${getStationName(
+    state.destination
+  )}｜${formatDateWithWeekday(state.date)}｜${sourceLabel}｜顯示 ${filtered.length} / ${
+    state.trains.length
+  } 班${filterText}`;
+}
+
+function renderTrainCard(train) {
+  const originName = getStationName(state.origin);
+  const destinationName = getStationName(state.destination);
+  const seat = getSeatPresentation(train);
+  const badgeClass = getTrainBadgeClass(train);
+  const isWatched = isTrainInWatchlist(train);
+  const priceTag =
+    train.price !== null && Number.isFinite(train.price)
+      ? `<span class="price-tag">NT$ ${Number(train.price).toLocaleString('zh-TW')}</span>`
+      : '';
+  const mockTag = train.isMock
+    ? '<span class="mock-tag">模擬班次</span>'
+    : train.seatIsMock
+      ? '<span class="mock-tag">模擬餘票</span>'
+      : '';
+  const nextDayTag = train.arrNextDay ? '<sup class="next-day">+1</sup>' : '';
+
+  const updatedText = train.seatUpdatedAt
+    ? `餘票更新 ${formatIsoTime(train.seatUpdatedAt)}`
+    : train.seatIsMock
+      ? state.source === 'local-mock'
+        ? '展示資料狀態'
+        : '備援模擬狀態'
+      : '';
+
+  const watchButton = train.isReserved
+    ? isWatched
+      ? `<button type="button" class="btn btn-watch is-watched" disabled>✅ 已在盯票清單</button>`
+      : `<button type="button" class="btn btn-secondary add-watch-btn" data-train-no="${escapeHtml(
+          train.trainNo
+        )}">＋ 加入盯票</button>`
+    : `<span class="free-seat-note">自由座不須訂票</span>`;
+
+  return `
+    <article class="train-card ${seat.className}" data-train-no="${escapeHtml(train.trainNo)}">
+      <div class="train-main">
+        <div class="train-top">
+          <div class="train-id">
+            <span class="train-no">第 ${escapeHtml(train.trainNo)} 次</span>
+            <span class="train-badge ${badgeClass}">${escapeHtml(train.trainType)}</span>
+            ${train.via ? `<span class="via-tag">${escapeHtml(train.via)}</span>` : ''}
+            ${mockTag}
+            ${priceTag}
+          </div>
+          <span class="seat-updated">${escapeHtml(updatedText)}</span>
+        </div>
+
+        <div class="train-schedule">
+          <div class="time-block">
+            <strong class="time-val">${escapeHtml(train.dep)}</strong>
+            <span class="station-name">${escapeHtml(originName)}</span>
+          </div>
+
+          <div class="route-line">
+            <span class="duration-text">${escapeHtml(train.duration)}</span>
+            <div class="line" aria-hidden="true">
+              <span class="train-dot">🚆</span>
+            </div>
+          </div>
+
+          <div class="time-block">
+            <strong class="time-val">${escapeHtml(train.arr)}${nextDayTag}</strong>
+            <span class="station-name">${escapeHtml(destinationName)}</span>
+          </div>
+        </div>
+
+        <div class="train-bottom">
+          <span class="seat-badge ${seat.className}">
+            <span class="seat-icon" aria-hidden="true">${seat.icon}</span>
+            <span>${escapeHtml(seat.text)}</span>
+          </span>
+          ${train.note ? `<span class="train-note">${escapeHtml(train.note)}</span>` : ''}
+        </div>
+      </div>
+
+      <div class="train-actions">
+        <button type="button" class="btn btn-primary refresh-seat-btn" data-train-no="${escapeHtml(
+          train.trainNo
+        )}">
+          🔄 重新整理餘票
+        </button>
+        ${watchButton}
+        <a class="official-link" href="${OFFICIAL_BOOKING_URL}" target="_blank" rel="noopener noreferrer">
+          前往台鐵官網下單 ↗
+        </a>
+      </div>
+    </article>
+  `;
+}
+
+function getSourceLabel(source, isMock, seatIsMock) {
+  if (source === 'local-mock') return '🔌 前端展示資料';
+  if (source === 'mock') return '🧪 Worker 備援模擬';
+  if (source === 'tdx+timetable') return '🟡 時刻表即時／餘票模擬';
+  if (source === 'cache') return '🟢 TDX 即時（快取）';
+  if (source === 'tdx') return '🟢 TDX 即時資料';
+  if (seatIsMock) return '🟡 時刻表即時／餘票模擬';
+  if (isMock) return '🧪 備援模擬';
+  return 'ℹ️ 資料';
+}
+
+function updateHeroStatus() {
+  heroStatusEl.className = 'hero-status';
+
+  if (state.querying) {
+    heroStatusEl.classList.add('querying');
+    heroStatusEl.innerHTML = '<span class="status-dot"></span> ⏳ 查詢中';
+    return;
+  }
+
+  if (state.source === 'local-mock') {
+    heroStatusEl.classList.add('demo');
+    heroStatusEl.innerHTML = '<span class="status-dot"></span> 🔌 展示模式';
+    return;
+  }
+
+  if (state.isMock || state.seatIsMock) {
+    heroStatusEl.classList.add('mock');
+    heroStatusEl.innerHTML = '<span class="status-dot"></span> 🧪 備援模擬';
+    return;
+  }
+
+  if (state.trains.length > 0) {
+    heroStatusEl.classList.add('live');
+    heroStatusEl.innerHTML = '<span class="status-dot"></span> 🟢 TDX 已連線';
+    return;
+  }
+
+  heroStatusEl.innerHTML = '<span class="status-dot"></span> 準備查詢';
+}
+
+function renderSourceDisplay() {
+  const sourceLabel = getSourceLabel(state.source, state.isMock, state.seatIsMock);
+  dataSourcePill.className = 'source-pill';
+
+  if (state.source === 'local-mock') {
+    dataSourcePill.classList.add('local');
+  } else if (state.isMock || state.seatIsMock) {
+    dataSourcePill.classList.add('mock');
+  } else if (state.trains.length > 0) {
+    dataSourcePill.classList.add('live');
+  } else {
+    dataSourcePill.classList.add('muted');
+  }
+  dataSourcePill.textContent = sourceLabel;
+
+  if (state.source === 'local-mock') {
+    dataSourceBanner.hidden = false;
+    dataSourceBanner.className = 'source-banner banner-local';
+    dataSourceBanner.innerHTML = `
+      <strong>🔌 目前是前端展示模式</strong>
+      <span>${escapeHtml(
+        state.warning ||
+          '尚未設定 PROXY_API_URL，使用內建示範班次。部署 Worker 後即可查真實即時餘票。'
+      )}</span>
+    `;
+    return;
+  }
+
+  if (state.isMock || state.seatIsMock) {
+    dataSourceBanner.hidden = false;
+    dataSourceBanner.className = 'source-banner banner-mock';
+    dataSourceBanner.innerHTML = `
+      <strong>🧪 備援模擬資料已啟用</strong>
+      <span>${escapeHtml(
+        state.warning ||
+          'TDX 暫時無法取得資料，系統已自動切換模擬餘票，Demo 不會中斷。'
+      )}</span>
+    `;
+    return;
+  }
+
+  dataSourceBanner.hidden = true;
+  dataSourceBanner.innerHTML = '';
+}
+
+/* ============================================================================
+ * 單一班次重新整理餘票
+ * ==========================================================================*/
+async function refreshSingleTrain(trainNo) {
+  const train = state.trains.find((item) => item.trainNo === String(trainNo));
+  if (!train) return;
+  if (!train.isReserved) {
+    showToast('這班是自由座，不需要訂票', 'info');
+    return;
+  }
+
+  const button = Array.from(document.querySelectorAll('.refresh-seat-btn')).find(
+    (btn) => btn.dataset.trainNo === String(trainNo)
+  );
+  if (button) {
+    button.disabled = true;
+    button.classList.add('is-loading');
+    button.textContent = '🔄 查詢中...';
+  }
+
+  try {
+    const proxyBase = getProxyBaseUrl();
+    let result = null;
+
+    if (proxyBase) {
+      const url = new URL(proxyBase);
+      url.searchParams.set('origin', state.origin);
+      url.searchParams.set('destination', state.destination);
+      url.searchParams.set('date', state.date);
+      url.searchParams.set('trainNo', String(trainNo));
+      url.searchParams.set('refresh', '1');
+      result = await fetchWithTimeout(url.toString(), 25000);
+      if (!result || !result.ok) throw new Error(result?.error || '餘票查詢失敗');
+    } else {
+      const status = isBookingOpen(state.date)
+        ? getLocalMockSeatStatus(trainNo, state.date, state.origin, state.destination)
+        : null;
+      result = {
+        ok: true,
+        isMock: true,
+        seatIsMock: true,
+        seatStatus: status,
+        seatStatusText:
+          status === 'O'
+            ? '🟢 尚有餘票'
+            : status === 'L'
+              ? '🟡 座位緊張'
+              : status === 'X'
+                ? '🔴 已售完（建議盯票撿漏）'
+                : '⚪ 尚未開放訂票',
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    train.seatStatus = ['O', 'L', 'X'].includes(result.seatStatus) ? result.seatStatus : null;
+    train.seatStatusText = result.seatStatusText || '';
+    train.seatIsMock = Boolean(result.seatIsMock);
+    train.seatUpdatedAt = result.updatedAt || new Date().toISOString();
+
+    updateWatchlistSeatStatus(train.trainNo, train.seatStatus, train.seatStatusText);
+
+    renderResults();
+    showToast(
+      result.isMock
+        ? `第 ${trainNo} 次已更新（模擬餘票）`
+        : `第 ${trainNo} 次餘票已更新`,
+      result.isMock ? 'warn' : 'success'
+    );
+  } catch (error) {
+    showToast(`第 ${trainNo} 次餘票查詢失敗：${error.message}`, 'error');
+    renderResults();
+  }
+}
+
+/* ============================================================================
+ * 盯票清單
+ * ==========================================================================*/
+function getWatchlistKey(dateString, trainNo, origin, destination) {
+  return `${dateString}_${trainNo}_${origin}_${destination}`;
+}
+
+function getDemoWatchlist() {
+  const dateString = getDefaultTravelDate();
+  return [
+    {
+      id: getWatchlistKey(dateString, '308', '6240', '4440'),
+      date: dateString,
+      origin: '6240',
+      destination: '4440',
+      originName: '志學',
+      destinationName: '鳳山',
+      trainNo: '308',
+      trainType: '新自強 EMU3000',
+      group: 'new-tze-chiang',
+      dep: '08:12',
+      arr: '12:48',
+      seatStatus: 'X',
+      seatStatusText: '🔴 已售完（建議盯票撿漏）',
+      status: 'hunting',
+      note: '週五返鄉首選，鎖定二次釋票 09:00',
+      createdAt: Date.now(),
+    },
+    {
+      id: getWatchlistKey(dateString, '421', '6240', '1000'),
+      date: dateString,
+      origin: '6240',
+      destination: '1000',
+      originName: '志學',
+      destinationName: '台北',
+      trainNo: '421',
+      trainType: '普悠瑪',
+      group: 'new-tze-chiang',
+      dep: '10:55',
+      arr: '13:34',
+      seatStatus: 'O',
+      seatStatusText: '🟢 尚有餘票',
+      status: 'booked',
+      note: '已搶到靠窗座位！',
+      createdAt: Date.now(),
+    },
+  ];
+}
+
+function isValidWatchItem(item) {
+  return Boolean(
+    item &&
+      item.id &&
+      item.date &&
+      item.trainNo &&
+      item.origin &&
+      item.destination
+  );
+}
+
+function loadWatchlist() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.watchlist);
+    if (raw === null) {
+      const demo = getDemoWatchlist();
+      localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(demo));
+      return demo;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isValidWatchItem) : [];
+  } catch (_) {
+    return getDemoWatchlist();
+  }
+}
+
+function saveWatchlist(list) {
+  watchlist = Array.isArray(list) ? list : [];
+  try {
+    localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(watchlist));
+  } catch (_) {
+    // ignore storage errors
+  }
+}
+
+function isTrainInWatchlist(train) {
+  const id = getWatchlistKey(state.date, train.trainNo, state.origin, state.destination);
+  return watchlist.some((item) => item.id === id);
+}
+
+function addToWatchlist(train) {
+  const item = {
+    id: getWatchlistKey(state.date, train.trainNo, state.origin, state.destination),
+    date: state.date,
+    origin: state.origin,
+    destination: state.destination,
+    originName: getStationName(state.origin),
+    destinationName: getStationName(state.destination),
+    trainNo: train.trainNo,
+    trainType: train.trainType,
+    group: train.group,
+    dep: train.dep,
+    arr: train.arr,
+    seatStatus: train.seatStatus,
+    seatStatusText: train.seatStatusText,
+    status: 'hunting',
+    note: '',
+    createdAt: Date.now(),
+  };
+
+  if (watchlist.some((existing) => existing.id === item.id)) {
+    showToast('這班已經在盯票清單中', 'info');
+    return;
+  }
+
+  const next = [item, ...watchlist];
+  saveWatchlist(next);
+  renderWatchlist();
+  renderResults();
+  showToast(`已加入盯票：第 ${train.trainNo} 次 ${item.originName} ➔ ${item.destinationName}`, 'success');
+}
+
+function updateWatchlistItem(id, patch) {
+  const index = watchlist.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+  watchlist[index] = { ...watchlist[index], ...patch };
+  saveWatchlist(watchlist);
+  return watchlist[index];
+}
+
+function updateWatchlistSeatStatus(trainNo, seatStatus, seatStatusText) {
+  let changed = false;
+  watchlist = watchlist.map((item) => {
+    if (
+      item.trainNo === String(trainNo) &&
+      item.date === state.date &&
+      item.origin === state.origin &&
+      item.destination === state.destination
+    ) {
+      changed = true;
+      return { ...item, seatStatus, seatStatusText };
+    }
+    return item;
+  });
+  if (changed) {
+    saveWatchlist(watchlist);
+    renderWatchlist();
+  }
+}
+
+function renderWatchlist() {
+  watchlistCountEl.textContent = String(watchlist.length);
+
+  if (watchlist.length === 0) {
+    watchlistContainer.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <h3>盯票清單是空的</h3>
+        <p>從上方班次卡片點「＋ 加入盯票」，或按右上角「🔄 重置範例」載入示範資料。</p>
+      </div>
+    `;
+    return;
+  }
+
+  watchlistContainer.innerHTML = watchlist
+    .map((item) => {
+      const isReserved = item.group !== 'local' && item.group !== 'other';
+      const seat = getSeatPresentation({
+        isReserved,
+        seatStatus: item.seatStatus,
+        seatStatusText: item.seatStatusText,
+      });
+
+      return `
+        <article class="watch-item status-${escapeHtml(item.status || 'hunting')}" data-id="${escapeHtml(
+          item.id
+        )}">
+          <div class="watch-main">
+            <div class="watch-route">${escapeHtml(item.originName)} ➔ ${escapeHtml(
+              item.destinationName
+            )}</div>
+            <div class="watch-train">
+              第 ${escapeHtml(item.trainNo)} 次｜${escapeHtml(item.trainType || '列車')}｜${escapeHtml(
+                item.dep
+              )} ➔ ${escapeHtml(item.arr)}
+            </div>
+            <div class="watch-date">${formatDateWithWeekday(item.date)}</div>
+          </div>
+
+          <div class="watch-seat">
+            <span class="seat-badge ${seat.className}">
+              <span class="seat-icon" aria-hidden="true">${seat.icon}</span>
+              <span>${escapeHtml(seat.text)}</span>
+            </span>
+          </div>
+
+          <div class="watch-status">
+            <select class="watch-status-select status-${escapeHtml(
+              item.status || 'hunting'
+            )}" data-id="${escapeHtml(item.id)}" aria-label="搶票狀態">
+              <option value="hunting" ${item.status === 'hunting' ? 'selected' : ''}>🔥 撿漏刷票中</option>
+              <option value="booked" ${item.status === 'booked' ? 'selected' : ''}>✅ 已成功訂到</option>
+              <option value="failed" ${item.status === 'failed' ? 'selected' : ''}>❌ 改搭別班</option>
+            </select>
+            <button type="button" class="watch-recheck-btn btn btn-ghost btn-sm" data-id="${escapeHtml(
+              item.id
+            )}">🔄 重查</button>
+          </div>
+
+          <div class="watch-note">
+            <input
+              type="text"
+              class="watch-note-input"
+              data-id="${escapeHtml(item.id)}"
+              value="${escapeHtml(item.note || '')}"
+              placeholder="輸入備註（例如：週五下課趕這班）"
+              aria-label="盯票備註"
+            >
+          </div>
+
+          <button type="button" class="watch-delete-btn" data-id="${escapeHtml(
+            item.id
+          )}" aria-label="刪除盯票項目">刪除</button>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+async function recheckWatchItem(id) {
+  const item = watchlist.find((entry) => entry.id === id);
+  if (!item) return;
+
+  const button = watchlistContainer.querySelector(
+    `.watch-recheck-btn[data-id="${id}"]`
+  );
+  if (button) {
+    button.disabled = true;
+    button.textContent = '查詢中...';
+  }
+
+  try {
+    const proxyBase = getProxyBaseUrl();
+    let result = null;
+
+    if (proxyBase) {
+      const url = new URL(proxyBase);
+      url.searchParams.set('origin', item.origin);
+      url.searchParams.set('destination', item.destination);
+      url.searchParams.set('date', item.date);
+      url.searchParams.set('trainNo', item.trainNo);
+      url.searchParams.set('refresh', '1');
+      result = await fetchWithTimeout(url.toString(), 25000);
+      if (!result || !result.ok) throw new Error(result?.error || '查詢失敗');
+    } else {
+      const status = isBookingOpen(item.date)
+        ? getLocalMockSeatStatus(item.trainNo, item.date, item.origin, item.destination)
+        : null;
+      result = {
+        ok: true,
+        isMock: true,
+        seatIsMock: true,
+        seatStatus: status,
+        seatStatusText:
+          status === 'O'
+            ? '🟢 尚有餘票'
+            : status === 'L'
+              ? '🟡 座位緊張'
+              : status === 'X'
+                ? '🔴 已售完（建議盯票撿漏）'
+                : '⚪ 尚未開放訂票',
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    updateWatchlistItem(id, {
+      seatStatus: ['O', 'L', 'X'].includes(result.seatStatus) ? result.seatStatus : null,
+      seatStatusText: result.seatStatusText || '',
+    });
+    renderWatchlist();
+    showToast(
+      result.isMock
+        ? `第 ${item.trainNo} 次已重查（模擬餘票）`
+        : `第 ${item.trainNo} 次餘票已更新`,
+      result.isMock ? 'warn' : 'success'
+    );
+  } catch (error) {
+    showToast(`重查失敗：${error.message}`, 'error');
+    renderWatchlist();
+  }
+}
+
+/* ============================================================================
+ * 搶票提醒
+ * ==========================================================================*/
+async function copyReminder() {
+  if (!currentBooking) {
+    showToast('請先選擇乘車日期', 'warn');
+    return;
+  }
+
+  const text = [
+    '【東華返鄉快車｜台鐵搶票提醒】',
+    `路線：${currentBooking.originName} ➔ ${currentBooking.destinationName}`,
+    `乘車日期：${formatDateWithWeekday(currentBooking.travelDate)}`,
+    `首波開賣：${formatDateWithWeekday(currentBooking.firstOpen)} 00:00`,
+    `撿漏黃金時間：${formatDateWithWeekday(currentBooking.secondRelease)} 09:00（逾期未付款釋票）`,
+    '提醒：開賣後第 2 天 09:00 記得上線撿漏，熱門班次通常很快被掃光。',
+    `台鐵訂票：${OFFICIAL_BOOKING_URL}`,
+  ].join('\n');
+
+  const success = await copyText(text);
+  showToast(success ? '📋 已複製搶票提醒！' : '複製失敗，請手動選取文字', success ? 'success' : 'error');
+}
+
+/* ============================================================================
+ * 事件綁定
+ * ==========================================================================*/
+function bindEvents() {
+  for (const button of quickPillBtns) {
+    button.addEventListener('click', () => {
+      const changed = setRoute(button.dataset.origin, button.dataset.destination, {
+        save: true,
+        query: false,
+      });
+      if (changed) queryTrains({ reason: 'quick-route' });
+    });
+  }
+
+  swapBtn.addEventListener('click', () => {
+    const nextOrigin = state.destination;
+    const nextDestination = state.origin;
+    setRoute(nextOrigin, nextDestination, { save: true, query: false });
+    showToast('已互換起訖站', 'info');
+    queryTrains({ reason: 'swap' });
+  });
+
+  originSelect.addEventListener('change', () => {
+    const nextOrigin = originSelect.value;
+    if (nextOrigin === destinationSelect.value) {
+      showToast('出發站與抵達站不可相同', 'warn');
+      originSelect.value = state.origin;
+      return;
+    }
+    state.origin = nextOrigin;
+    saveRoute();
+    updateQuickPills();
+    updateRouteSummary();
+    renderCalculator();
+    queryTrains({ reason: 'origin-change' });
+  });
+
+  destinationSelect.addEventListener('change', () => {
+    const nextDestination = destinationSelect.value;
+    if (nextDestination === originSelect.value) {
+      showToast('出發站與抵達站不可相同', 'warn');
+      destinationSelect.value = state.destination;
+      return;
+    }
+    state.destination = nextDestination;
+    saveRoute();
+    updateQuickPills();
+    updateRouteSummary();
+    renderCalculator();
+    queryTrains({ reason: 'destination-change' });
+  });
+
+  dateInput.addEventListener('change', () => {
+    if (!dateInput.value) return;
+    state.date = dateInput.value;
+    renderCalculator();
+    window.clearTimeout(dateQueryTimer);
+    dateQueryTimer = window.setTimeout(() => {
+      queryTrains({ reason: 'date-change' });
+    }, 350);
+  });
+
+  timeSlotSelect.addEventListener('change', renderResults);
+  trainTypeSelect.addEventListener('change', renderResults);
+
+  searchForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    queryTrains({ reason: 'submit' });
+  });
+
+  refreshAllBtn.addEventListener('click', () => {
+    queryTrains({ refresh: true, reason: 'refresh-all' });
+  });
+
+  copyReminderBtn.addEventListener('click', copyReminder);
+
+  trainListEl.addEventListener('click', (event) => {
+    const refreshBtn = event.target.closest('.refresh-seat-btn');
+    if (refreshBtn) {
+      event.preventDefault();
+      refreshSingleTrain(refreshBtn.dataset.trainNo);
+      return;
+    }
+
+    const addBtn = event.target.closest('.add-watch-btn');
+    if (addBtn) {
+      event.preventDefault();
+      const train = state.trains.find((item) => item.trainNo === addBtn.dataset.trainNo);
+      if (train) addToWatchlist(train);
+    }
+  });
+
+  watchlistContainer.addEventListener('change', (event) => {
+    const statusSelect = event.target.closest('.watch-status-select');
+    if (statusSelect) {
+      const id = statusSelect.dataset.id;
+      const nextStatus = statusSelect.value;
+      updateWatchlistItem(id, { status: nextStatus });
+      renderWatchlist();
+      showToast('已更新盯票狀態', 'success');
+      return;
+    }
+
+    const noteInput = event.target.closest('.watch-note-input');
+    if (noteInput) {
+      window.clearTimeout(noteSaveTimers.get(noteInput.dataset.id));
+      updateWatchlistItem(noteInput.dataset.id, { note: noteInput.value.trim() });
+    }
+  });
+
+  watchlistContainer.addEventListener('input', (event) => {
+    const noteInput = event.target.closest('.watch-note-input');
+    if (!noteInput) return;
+    const id = noteInput.dataset.id;
+    window.clearTimeout(noteSaveTimers.get(id));
+    const timer = window.setTimeout(() => {
+      updateWatchlistItem(id, { note: noteInput.value.trim() });
+    }, 500);
+    noteSaveTimers.set(id, timer);
+  });
+
+  watchlistContainer.addEventListener('click', (event) => {
+    const deleteBtn = event.target.closest('.watch-delete-btn');
+    if (deleteBtn) {
+      const id = deleteBtn.dataset.id;
+      const item = watchlist.find((entry) => entry.id === id);
+      if (!item) return;
+      if (!window.confirm(`確定要刪除第 ${item.trainNo} 次的盯票項目嗎？`)) return;
+      saveWatchlist(watchlist.filter((entry) => entry.id !== id));
+      renderWatchlist();
+      renderResults();
+      showToast('已從盯票清單移除', 'info');
+      return;
+    }
+
+    const recheckBtn = event.target.closest('.watch-recheck-btn');
+    if (recheckBtn) {
+      event.preventDefault();
+      recheckWatchItem(recheckBtn.dataset.id);
+    }
+  });
+
+  resetDemoBtn.addEventListener('click', () => {
+    saveWatchlist(getDemoWatchlist());
+    renderWatchlist();
+    renderResults();
+    showToast('已重置為示範盯票清單', 'success');
+  });
+
+  clearWatchlistBtn.addEventListener('click', () => {
+    if (!window.confirm('確定要清空所有盯票項目嗎？此動作無法復原。')) return;
+    saveWatchlist([]);
+    renderWatchlist();
+    renderResults();
+    showToast('已清空盯票清單', 'info');
+  });
+}
+
+/* ============================================================================
+ * 初始化
+ * ==========================================================================*/
+function init() {
+  populateStationSelect(originSelect);
+  populateStationSelect(destinationSelect);
+
+  const savedRoute = loadSavedRoute();
+  state.origin = savedRoute.origin;
+  state.destination = savedRoute.destination;
+
+  const today = taiwanDateString();
+  dateInput.min = today;
+  dateInput.max = addDaysToDateString(today, 60);
+
+  state.date = getDefaultTravelDate();
+  if (state.date < dateInput.min) state.date = dateInput.min;
+  if (state.date > dateInput.max) state.date = dateInput.max;
+  dateInput.value = state.date;
+
+  originSelect.value = state.origin;
+  destinationSelect.value = state.destination;
+
+  updateQuickPills();
+  updateRouteSummary();
+  renderCalculator();
+
+  watchlist = loadWatchlist();
+  renderWatchlist();
+
+  updateHeroStatus();
+  renderSourceDisplay();
+
+  bindEvents();
+  queryTrains({ reason: 'init' });
+}
+
+init();
