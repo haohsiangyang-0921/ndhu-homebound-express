@@ -283,12 +283,12 @@ const state = {
   warning: '',
   lastUpdatedAt: '',
   querying: false,
+  hasSearched: false,
   abortController: null,
 };
 
 let currentBooking = null;
 let watchlist = [];
-let dateQueryTimer = null;
 const noteSaveTimers = new Map();
 
 /* ============================================================================
@@ -596,6 +596,38 @@ function updateRouteSummary() {
   routeSummaryEl.textContent = `${originName} ➔ ${destinationName}｜${formatDateWithWeekday(
     state.date
   )}`;
+}
+
+function renderSearchPrompt() {
+  if (state.abortController) {
+    state.abortController.abort();
+    state.abortController = null;
+  }
+  state.querying = false;
+  state.hasSearched = false;
+  state.trains = [];
+  state.filteredTrains = [];
+  state.source = '';
+  state.isMock = false;
+  state.seatIsMock = false;
+  state.warning = '';
+
+  setLoadingState(false);
+  trainListEl.setAttribute('aria-busy', 'false');
+  resultsSummaryEl.textContent = `${getStationName(state.origin)} → ${getStationName(
+    state.destination
+  )}｜${formatDateWithWeekday(state.date)}｜按「查詢班次」載入資料`;
+  trainListEl.innerHTML = `
+    <div class="empty-state">
+      <h3>路線已選好</h3>
+      <p>按下「查詢班次」後，這裡會列出列車時刻與座位狀態。</p>
+    </div>
+  `;
+  dataSourcePill.className = 'source-pill muted';
+  dataSourcePill.textContent = '尚未查詢';
+  dataSourceBanner.hidden = true;
+  dataSourceBanner.innerHTML = '';
+  updateHeroStatus();
 }
 
 /* ============================================================================
@@ -972,6 +1004,7 @@ async function queryTrains(options = {}) {
   state.date = dateString;
   state.origin = origin;
   state.destination = destination;
+  state.hasSearched = true;
   state.querying = true;
   saveRoute();
   updateQuickPills();
@@ -1086,6 +1119,11 @@ function renderLoading() {
  * 班次渲染
  * ==========================================================================*/
 function renderResults() {
+  if (!state.hasSearched) {
+    renderSearchPrompt();
+    return;
+  }
+
   const filtered = getFilteredTrains(state.trains);
   state.filteredTrains = filtered;
 
@@ -1219,6 +1257,7 @@ function renderTrainCard(train) {
 }
 
 function getSourceLabel(source, isMock, seatIsMock) {
+  if (!source) return '尚未查詢';
   if (source === 'local-mock') return '示意資料';
   if (source === 'mock') return '備用資料';
   if (source === 'tdx+timetable') return '即時班次／示意餘票';
@@ -1701,7 +1740,7 @@ function bindEvents() {
         save: true,
         query: false,
       });
-      if (changed) queryTrains({ reason: 'quick-route' });
+      if (changed) renderSearchPrompt();
     });
   }
 
@@ -1709,8 +1748,8 @@ function bindEvents() {
     const nextOrigin = state.destination;
     const nextDestination = state.origin;
     setRoute(nextOrigin, nextDestination, { save: true, query: false });
-    showToast('已互換起訖站', 'info');
-    queryTrains({ reason: 'swap' });
+    showToast('已互換起訖站，按「查詢班次」載入結果', 'info');
+    renderSearchPrompt();
   });
 
   originSelect.addEventListener('change', () => {
@@ -1725,7 +1764,7 @@ function bindEvents() {
     updateQuickPills();
     updateRouteSummary();
     renderCalculator();
-    queryTrains({ reason: 'origin-change' });
+    renderSearchPrompt();
   });
 
   destinationSelect.addEventListener('change', () => {
@@ -1740,17 +1779,15 @@ function bindEvents() {
     updateQuickPills();
     updateRouteSummary();
     renderCalculator();
-    queryTrains({ reason: 'destination-change' });
+    renderSearchPrompt();
   });
 
   dateInput.addEventListener('change', () => {
     if (!dateInput.value) return;
     state.date = dateInput.value;
     renderCalculator();
-    window.clearTimeout(dateQueryTimer);
-    dateQueryTimer = window.setTimeout(() => {
-      queryTrains({ reason: 'date-change' });
-    }, 350);
+    updateRouteSummary();
+    renderSearchPrompt();
   });
 
   timeSlotSelect.addEventListener('change', renderResults);
@@ -1883,7 +1920,6 @@ function init() {
   renderSourceDisplay();
 
   bindEvents();
-  queryTrains({ reason: 'init' });
 }
 
 init();
