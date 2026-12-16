@@ -518,7 +518,7 @@ function populateStationSelect(select) {
     for (const [id, name] of group.stations) {
       const option = document.createElement('option');
       option.value = id;
-      option.textContent = `${name} (${id})`;
+      option.textContent = name;
       optgroup.appendChild(option);
     }
     select.appendChild(optgroup);
@@ -628,14 +628,14 @@ function renderCalculator() {
 
   if (info.past) {
     bookingStatusBadge.classList.add('past');
-    bookingStatusBadge.textContent = '⚪ 乘車日期已過';
+    bookingStatusBadge.textContent = '乘車日期已過';
   } else if (info.open) {
     bookingStatusBadge.classList.add('open');
-    bookingStatusBadge.textContent = '🟢 已開放訂票（可查即時餘票）';
+    bookingStatusBadge.textContent = '已開放訂票';
   } else {
     bookingStatusBadge.classList.add('upcoming');
     const daysText = info.daysUntilOpen <= 1 ? '明天' : `還有 ${info.daysUntilOpen} 天`;
-    bookingStatusBadge.textContent = `🟠 尚未開賣（距離開賣${daysText}）`;
+    bookingStatusBadge.textContent = `尚未開賣・${daysText}`;
   }
 
   updateRouteSummary();
@@ -672,24 +672,24 @@ function getTrainBadgeClass(train) {
 
 function getSeatPresentation(train) {
   if (!train.isReserved) {
-    return { key: 'free', icon: '🎫', text: '自由座（不對號）', className: 'seat-free' };
+    return { key: 'free', icon: '', text: '自由座（不對號）', className: 'seat-free' };
   }
 
   if (train.seatStatus === 'O') {
-    return { key: 'available', icon: '🟢', text: '尚有餘票', className: 'seat-available' };
+    return { key: 'available', icon: '', text: '尚有餘票', className: 'seat-available' };
   }
   if (train.seatStatus === 'L') {
-    return { key: 'limited', icon: '🟡', text: '座位緊張', className: 'seat-limited' };
+    return { key: 'limited', icon: '', text: '座位較少', className: 'seat-limited' };
   }
   if (train.seatStatus === 'X') {
-    return { key: 'soldout', icon: '🔴', text: '已售完（建議盯票撿漏）', className: 'seat-soldout' };
+    return { key: 'soldout', icon: '', text: '目前已售完', className: 'seat-soldout' };
   }
 
   const workerText = String(train.seatStatusText || '').replace(/^⚪\s*/, '').trim();
   if (workerText && workerText !== '尚未開放訂票') {
-    return { key: 'unknown', icon: '⚪', text: workerText, className: 'seat-closed' };
+    return { key: 'unknown', icon: '', text: workerText, className: 'seat-closed' };
   }
-  return { key: 'closed', icon: '⚪', text: '尚未開放訂票', className: 'seat-closed' };
+  return { key: 'closed', icon: '', text: '尚未開放訂票', className: 'seat-closed' };
 }
 
 function normalizeTrain(raw) {
@@ -834,21 +834,21 @@ function buildLocalMockPayload(origin, destination, dateString, reason) {
     }
 
     let seatStatus = null;
-    let seatStatusText = '🎫 自由座（不對號）';
+    let seatStatusText = '自由座（不對號）';
 
     if (typeInfo.isReserved) {
       if (past) {
-        seatStatusText = '⚪ 乘車日期已過';
+        seatStatusText = '乘車日期已過';
       } else if (!bookingOpen) {
-        seatStatusText = '⚪ 尚未開放訂票';
+        seatStatusText = '尚未開放訂票';
       } else {
         seatStatus = getLocalMockSeatStatus(raw.trainNo, dateString, origin, destination);
         seatStatusText =
           seatStatus === 'O'
-            ? '🟢 尚有餘票'
+            ? '尚有餘票'
             : seatStatus === 'L'
-              ? '🟡 座位緊張'
-              : '🔴 已售完（建議盯票撿漏）';
+              ? '座位較少'
+              : '目前已售完';
       }
     }
 
@@ -1061,25 +1061,22 @@ function applyPayload(payload, mode) {
 
 function setLoadingState(loading) {
   searchSubmitBtn.disabled = loading;
-  searchSubmitBtn.textContent = loading ? '查詢中...' : '查詢即時餘票';
+  searchSubmitBtn.innerHTML = loading ? '查詢中…' : '查詢班次 <span aria-hidden="true">→</span>';
   refreshAllBtn.disabled = loading;
   if (loading) {
     dataSourcePill.className = 'source-pill loading';
-    dataSourcePill.textContent = '⏳ 查詢中';
+    dataSourcePill.textContent = '查詢中';
   }
 }
 
 function renderLoading() {
-  resultsSummaryEl.textContent = `正在向 TDX 查詢 ${getStationName(
-    state.origin
-  )} ➔ ${getStationName(state.destination)} 的即時餘票...`;
+  resultsSummaryEl.textContent = `${getStationName(state.origin)} → ${getStationName(state.destination)}，正在查詢…`;
   trainListEl.setAttribute('aria-busy', 'true');
   trainListEl.innerHTML = `
     <div class="loading-panel">
       <div class="spinner" aria-hidden="true"></div>
-      <h3>正在連線 TDX 台鐵資料</h3>
-      <p>即時餘票 API 需要向臺鐵公司查詢，通常需要 5–15 秒。</p>
-      <span class="loading-hint">若 TDX 暫時無回應，系統會自動切換備援模擬資料。</span>
+      <h3>正在查詢列車資料</h3>
+      <p>通常需要幾秒鐘，請稍候。</p>
     </div>
   `;
   dataSourceBanner.hidden = true;
@@ -1099,9 +1096,8 @@ function renderResults() {
   if (state.trains.length === 0) {
     trainListEl.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon">🚧</div>
-        <h3>目前查無直達班次</h3>
-        <p>請確認起訖站或日期，或改選其他鄰近車站試試看。</p>
+        <h3>這個日期沒有直達班次</h3>
+        <p>可以換個日期，或試試附近的車站。</p>
       </div>
     `;
     return;
@@ -1110,9 +1106,8 @@ function renderResults() {
   if (filtered.length === 0) {
     trainListEl.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon">🔎</div>
-        <h3>篩選條件下沒有符合的班次</h3>
-        <p>試著把「出發時段」或「車種篩選」調整為全部，就能看到更多班次。</p>
+        <h3>沒有符合的班次</h3>
+        <p>調整時段或車種條件，再看看其他班次。</p>
       </div>
     `;
     return;
@@ -1145,9 +1140,9 @@ function renderTrainCard(train) {
       ? `<span class="price-tag">NT$ ${Number(train.price).toLocaleString('zh-TW')}</span>`
       : '';
   const mockTag = train.isMock
-    ? '<span class="mock-tag">模擬班次</span>'
+    ? '<span class="mock-tag">示意班次</span>'
     : train.seatIsMock
-      ? '<span class="mock-tag">模擬餘票</span>'
+      ? '<span class="mock-tag">示意餘票</span>'
       : '';
   const nextDayTag = train.arrNextDay ? '<sup class="next-day">+1</sup>' : '';
 
@@ -1161,18 +1156,18 @@ function renderTrainCard(train) {
 
   const watchButton = train.isReserved
     ? isWatched
-      ? `<button type="button" class="btn btn-watch is-watched" disabled>✅ 已在盯票清單</button>`
+      ? `<button type="button" class="btn btn-watch is-watched" disabled>已加入盯票</button>`
       : `<button type="button" class="btn btn-secondary add-watch-btn" data-train-no="${escapeHtml(
           train.trainNo
         )}">＋ 加入盯票</button>`
-    : `<span class="free-seat-note">自由座不須訂票</span>`;
+    : `<span class="free-seat-note">自由座，不需劃位</span>`;
 
   return `
     <article class="train-card ${seat.className}" data-train-no="${escapeHtml(train.trainNo)}">
       <div class="train-main">
         <div class="train-top">
           <div class="train-id">
-            <span class="train-no">第 ${escapeHtml(train.trainNo)} 次</span>
+            <span class="train-no">${escapeHtml(train.trainNo)} 次</span>
             <span class="train-badge ${badgeClass}">${escapeHtml(train.trainType)}</span>
             ${train.via ? `<span class="via-tag">${escapeHtml(train.via)}</span>` : ''}
             ${mockTag}
@@ -1205,7 +1200,6 @@ function renderTrainCard(train) {
             <span class="seat-icon" aria-hidden="true">${seat.icon}</span>
             <span>${escapeHtml(seat.text)}</span>
           </span>
-          ${train.note ? `<span class="train-note">${escapeHtml(train.note)}</span>` : ''}
         </div>
       </div>
 
@@ -1213,11 +1207,11 @@ function renderTrainCard(train) {
         <button type="button" class="btn btn-primary refresh-seat-btn" data-train-no="${escapeHtml(
           train.trainNo
         )}">
-          🔄 重新整理餘票
+          查餘票
         </button>
         ${watchButton}
         <a class="official-link" href="${OFFICIAL_BOOKING_URL}" target="_blank" rel="noopener noreferrer">
-          前往台鐵官網下單 ↗
+          台鐵官網訂票 ↗
         </a>
       </div>
     </article>
@@ -1225,14 +1219,14 @@ function renderTrainCard(train) {
 }
 
 function getSourceLabel(source, isMock, seatIsMock) {
-  if (source === 'local-mock') return '🔌 前端展示資料';
-  if (source === 'mock') return '🧪 Worker 備援模擬';
-  if (source === 'tdx+timetable') return '🟡 時刻表即時／餘票模擬';
-  if (source === 'cache') return '🟢 TDX 即時（快取）';
-  if (source === 'tdx') return '🟢 TDX 即時資料';
-  if (seatIsMock) return '🟡 時刻表即時／餘票模擬';
-  if (isMock) return '🧪 備援模擬';
-  return 'ℹ️ 資料';
+  if (source === 'local-mock') return '示意資料';
+  if (source === 'mock') return '備用資料';
+  if (source === 'tdx+timetable') return '即時班次／示意餘票';
+  if (source === 'cache') return '即時資料（快取）';
+  if (source === 'tdx') return 'TDX 即時資料';
+  if (seatIsMock) return '即時班次／示意餘票';
+  if (isMock) return '備用資料';
+  return '資料來源';
 }
 
 function updateHeroStatus() {
@@ -1240,29 +1234,29 @@ function updateHeroStatus() {
 
   if (state.querying) {
     heroStatusEl.classList.add('querying');
-    heroStatusEl.innerHTML = '<span class="status-dot"></span> ⏳ 查詢中';
+    heroStatusEl.innerHTML = '<span class="status-dot"></span>查詢中';
     return;
   }
 
   if (state.source === 'local-mock') {
     heroStatusEl.classList.add('demo');
-    heroStatusEl.innerHTML = '<span class="status-dot"></span> 🔌 展示模式';
+    heroStatusEl.innerHTML = '<span class="status-dot"></span>示意資料';
     return;
   }
 
   if (state.isMock || state.seatIsMock) {
     heroStatusEl.classList.add('mock');
-    heroStatusEl.innerHTML = '<span class="status-dot"></span> 🧪 備援模擬';
+    heroStatusEl.innerHTML = '<span class="status-dot"></span>暫用備用資料';
     return;
   }
 
   if (state.trains.length > 0) {
     heroStatusEl.classList.add('live');
-    heroStatusEl.innerHTML = '<span class="status-dot"></span> 🟢 TDX 已連線';
+    heroStatusEl.innerHTML = '<span class="status-dot"></span>資料已更新';
     return;
   }
 
-  heroStatusEl.innerHTML = '<span class="status-dot"></span> 準備查詢';
+  heroStatusEl.innerHTML = '<span class="status-dot"></span>準備查詢';
 }
 
 function renderSourceDisplay() {
@@ -1284,10 +1278,10 @@ function renderSourceDisplay() {
     dataSourceBanner.hidden = false;
     dataSourceBanner.className = 'source-banner banner-local';
     dataSourceBanner.innerHTML = `
-      <strong>🔌 目前是前端展示模式</strong>
+      <strong>目前顯示示意資料</strong>
       <span>${escapeHtml(
         state.warning ||
-          '尚未設定 PROXY_API_URL，使用內建示範班次。部署 Worker 後即可查真實即時餘票。'
+          '尚未連接即時資料，畫面內容僅供操作示範。'
       )}</span>
     `;
     return;
@@ -1297,10 +1291,10 @@ function renderSourceDisplay() {
     dataSourceBanner.hidden = false;
     dataSourceBanner.className = 'source-banner banner-mock';
     dataSourceBanner.innerHTML = `
-      <strong>🧪 備援模擬資料已啟用</strong>
+      <strong>部分資料暫時無法更新</strong>
       <span>${escapeHtml(
         state.warning ||
-          'TDX 暫時無法取得資料，系統已自動切換模擬餘票，Demo 不會中斷。'
+          '目前顯示備用資料，請以台鐵訂票系統的結果為準。'
       )}</span>
     `;
     return;
@@ -1327,7 +1321,7 @@ async function refreshSingleTrain(trainNo) {
   if (button) {
     button.disabled = true;
     button.classList.add('is-loading');
-    button.textContent = '🔄 查詢中...';
+    button.textContent = '查詢中…';
   }
 
   try {
@@ -1354,12 +1348,12 @@ async function refreshSingleTrain(trainNo) {
         seatStatus: status,
         seatStatusText:
           status === 'O'
-            ? '🟢 尚有餘票'
+            ? '尚有餘票'
             : status === 'L'
-              ? '🟡 座位緊張'
+              ? '座位較少'
               : status === 'X'
-                ? '🔴 已售完（建議盯票撿漏）'
-                : '⚪ 尚未開放訂票',
+                ? '目前已售完'
+                : '尚未開放訂票',
         updatedAt: new Date().toISOString(),
       };
     }
@@ -1407,7 +1401,7 @@ function getDemoWatchlist() {
       dep: '08:12',
       arr: '12:48',
       seatStatus: 'X',
-      seatStatusText: '🔴 已售完（建議盯票撿漏）',
+      seatStatusText: '目前已售完',
       status: 'hunting',
       note: '週五返鄉首選，鎖定二次釋票 09:00',
       createdAt: Date.now(),
@@ -1425,7 +1419,7 @@ function getDemoWatchlist() {
       dep: '10:55',
       arr: '13:34',
       seatStatus: 'O',
-      seatStatusText: '🟢 尚有餘票',
+      seatStatusText: '尚有餘票',
       status: 'booked',
       note: '已搶到靠窗座位！',
       createdAt: Date.now(),
@@ -1539,9 +1533,8 @@ function renderWatchlist() {
   if (watchlist.length === 0) {
     watchlistContainer.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon">📭</div>
-        <h3>盯票清單是空的</h3>
-        <p>從上方班次卡片點「＋ 加入盯票」，或按右上角「🔄 重置範例」載入示範資料。</p>
+        <h3>還沒有盯票的班次</h3>
+        <p>在上方班次旁選「加入盯票」，就能把它記在這裡。</p>
       </div>
     `;
     return;
@@ -1583,13 +1576,13 @@ function renderWatchlist() {
             <select class="watch-status-select status-${escapeHtml(
               item.status || 'hunting'
             )}" data-id="${escapeHtml(item.id)}" aria-label="搶票狀態">
-              <option value="hunting" ${item.status === 'hunting' ? 'selected' : ''}>🔥 撿漏刷票中</option>
-              <option value="booked" ${item.status === 'booked' ? 'selected' : ''}>✅ 已成功訂到</option>
-              <option value="failed" ${item.status === 'failed' ? 'selected' : ''}>❌ 改搭別班</option>
+              <option value="hunting" ${item.status === 'hunting' ? 'selected' : ''}>持續留意</option>
+              <option value="booked" ${item.status === 'booked' ? 'selected' : ''}>已訂到</option>
+              <option value="failed" ${item.status === 'failed' ? 'selected' : ''}>不再等候</option>
             </select>
             <button type="button" class="watch-recheck-btn btn btn-ghost btn-sm" data-id="${escapeHtml(
               item.id
-            )}">🔄 重查</button>
+            )}">重查</button>
           </div>
 
           <div class="watch-note">
@@ -1648,12 +1641,12 @@ async function recheckWatchItem(id) {
         seatStatus: status,
         seatStatusText:
           status === 'O'
-            ? '🟢 尚有餘票'
+            ? '尚有餘票'
             : status === 'L'
-              ? '🟡 座位緊張'
+              ? '座位較少'
               : status === 'X'
-                ? '🔴 已售完（建議盯票撿漏）'
-                : '⚪ 尚未開放訂票',
+                ? '目前已售完'
+                : '尚未開放訂票',
         updatedAt: new Date().toISOString(),
       };
     }
@@ -1695,7 +1688,7 @@ async function copyReminder() {
   ].join('\n');
 
   const success = await copyText(text);
-  showToast(success ? '📋 已複製搶票提醒！' : '複製失敗，請手動選取文字', success ? 'success' : 'error');
+  showToast(success ? '提醒已複製' : '複製失敗，請手動選取文字', success ? 'success' : 'error');
 }
 
 /* ============================================================================

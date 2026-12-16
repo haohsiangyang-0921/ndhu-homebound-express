@@ -3,146 +3,155 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="東華學生返鄉搭車資訊：查詢台鐵即時餘票、開賣時間與收藏路線。">
-  <meta name="theme-color" content="#f4f3ee">
-  <title>東華返鄉列車｜台鐵餘票查詢</title>
+  <meta name="description" content="查詢東華學生返鄉台鐵班次、座位狀態與開賣時間。">
+  <meta name="theme-color" content="#f4f1e8">
+  <title>返鄉時刻表｜東華學生台鐵查詢</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-  <header class="hero">
-    <div class="hero-pattern" aria-hidden="true"></div>
-    <div class="container hero-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">東<br>行</div>
-        <div class="brand-copy">
-          <p class="eyebrow">NDHU STUDENT TRANSIT DESK</p>
-          <h1>東華返鄉列車</h1>
-          <p class="tagline">找一班回家的車。台鐵餘票與開賣時間查詢</p>
-        </div>
-      </div>
-      <div class="hero-side">
-        <span id="hero-status" class="hero-status"><span class="status-dot"></span>準備查詢</span>
-        <span class="hero-route">花蓮・東華大學</span>
-      </div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="wordmark" href="#top" aria-label="返鄉時刻表首頁">
+        <span class="wordmark-symbol" aria-hidden="true"><i></i><i></i></span>
+        <span>返鄉時刻表<span class="wordmark-period">.</span></span>
+      </a>
+      <nav class="header-nav" aria-label="頁面導覽">
+        <a href="#search-title">查班次</a>
+        <a href="#calc-title">開賣時間</a>
+        <a href="#watchlist-title">我的盯票</a>
+      </nav>
+      <span id="hero-status" class="hero-status"><span class="status-dot"></span>準備查詢</span>
     </div>
   </header>
 
-  <main class="container main-content">
-    <section class="card search-card" aria-labelledby="search-title">
-      <div class="card-head">
-        <div>
-          <p class="section-kicker">01 / 查車次</p>
-          <h2 id="search-title">從哪裡出發？</h2>
-          <p class="card-desc">選擇起訖站、日期與車種，查詢 TDX 提供的即時座位資訊。</p>
+  <main id="top" class="container page-content">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span>給在東華，準備回家的你</p>
+        <h1 id="page-title">下一班，<br><em>帶你回家。</em></h1>
+        <p class="intro-text">查台鐵班次、看座位狀態，也記下開賣的日子。出發前，先把回家的路安排好。</p>
+      </div>
+      <div class="intro-aside" aria-hidden="true">
+        <span class="aside-kicker">HUALIEN · TAIWAN</span>
+        <div class="route-sketch"><span class="route-point point-start"></span><span class="route-dash"></span><span class="route-point point-end"></span></div>
+        <span class="aside-route">志學站 <b>—</b> 你的目的地</span>
+        <span class="aside-note">回家的路，從這裡開始</span>
+      </div>
+    </section>
+
+    <section class="search-section" aria-labelledby="search-title">
+      <div class="section-heading">
+        <div class="section-index">01 <span>/ 查詢</span></div>
+        <div class="heading-copy">
+          <h2 id="search-title">找一班回家的車</h2>
+          <p>選好起訖站和日期，看看有哪些班次。</p>
         </div>
-        <button type="button" id="refresh-all-btn" class="btn btn-ghost btn-sm">↻ 更新資料</button>
+        <button type="button" id="refresh-all-btn" class="text-button">重新查詢 <span aria-hidden="true">↻</span></button>
       </div>
-      <div class="quick-routes" role="group" aria-label="常用路線">
-        <span class="quick-label">常用路線</span>
-        <button type="button" class="pill-btn" data-origin="6240" data-destination="4440">志學 → 花蓮</button>
-        <button type="button" class="pill-btn" data-origin="4440" data-destination="6240">花蓮 → 志學</button>
-        <button type="button" class="pill-btn" data-origin="6240" data-destination="1000">志學 → 臺北</button>
-        <button type="button" class="pill-btn" data-origin="1000" data-destination="6240">臺北 → 志學</button>
-        <button type="button" class="pill-btn" data-origin="7000" data-destination="4400">花蓮 → 高雄</button>
+
+      <div class="route-shortcuts" role="group" aria-label="常用路線">
+        <span class="shortcut-label">常用路線</span>
+        <button type="button" class="pill-btn" data-origin="6240" data-destination="4440">志學 <span>→</span> 鳳山</button>
+        <button type="button" class="pill-btn" data-origin="4440" data-destination="6240">鳳山 <span>→</span> 志學</button>
+        <button type="button" class="pill-btn" data-origin="6240" data-destination="1000">志學 <span>→</span> 台北</button>
+        <button type="button" class="pill-btn" data-origin="1000" data-destination="6240">台北 <span>→</span> 志學</button>
+        <button type="button" class="pill-btn" data-origin="7000" data-destination="4400">花蓮 <span>→</span> 高雄</button>
       </div>
+
       <form id="search-form" class="search-form" novalidate>
-        <div class="route-row">
+        <div class="route-fields">
           <div class="field station-field">
-            <label for="origin-select">出發站 <span class="field-hint">TDX StationID</span></label>
+            <label for="origin-select">從哪裡出發</label>
             <select id="origin-select" name="origin" aria-label="出發站"></select>
           </div>
-          <button type="button" id="swap-btn" class="swap-btn" title="交換起訖站" aria-label="交換起訖站">↕</button>
+          <button type="button" id="swap-btn" class="swap-btn" title="起訖站互換" aria-label="起訖站互換">⇄</button>
           <div class="field station-field">
-            <label for="destination-select">抵達站 <span class="field-hint">TDX StationID</span></label>
+            <label for="destination-select">要去哪裡</label>
             <select id="destination-select" name="destination" aria-label="抵達站"></select>
           </div>
         </div>
-        <div class="filter-row">
+        <div class="search-options">
           <div class="field">
-            <label for="travel-date">搭乘日期</label>
+            <label for="travel-date">乘車日期</label>
             <input type="date" id="travel-date" name="date" required>
           </div>
           <div class="field">
             <label for="time-slot">出發時段</label>
             <select id="time-slot" name="timeSlot">
-              <option value="all">全天（00:00–24:00）</option>
-              <option value="morning">上午（06:00–12:00）</option>
-              <option value="afternoon">下午（12:00–18:00）</option>
-              <option value="evening">晚間（18:00–24:00）</option>
+              <option value="all">不限時段</option>
+              <option value="morning">上午 06:00–12:00</option>
+              <option value="afternoon">下午 12:00–18:00</option>
+              <option value="evening">晚上 18:00–24:00</option>
             </select>
           </div>
-          <div class="field">
-            <label for="train-type">列車種類</label>
+          <div class="field train-filter">
+            <label for="train-type">車種</label>
             <select id="train-type" name="trainType">
-              <option value="all">全部列車</option>
-              <option value="new-tze-chiang">新自強號（EMU3000、普悠瑪、太魯閣）</option>
-              <option value="tze-chiang">自強號</option>
+              <option value="all">所有車種</option>
+              <option value="new-tze-chiang">新自強／普悠瑪／太魯閣</option>
+              <option value="tze-chiang">一般自強</option>
               <option value="chu-kuang">莒光號</option>
-              <option value="local">區間車、區間快</option>
+              <option value="local">區間／區間快</option>
             </select>
           </div>
-          <button type="submit" id="search-submit-btn" class="btn btn-primary search-submit">查詢餘票　→</button>
+          <button type="submit" id="search-submit-btn" class="search-button">查詢班次 <span aria-hidden="true">→</span></button>
         </div>
       </form>
-      <div class="route-foot">
-        <span id="route-summary">志學 → 花蓮　尚未查詢</span>
-        <span class="route-foot-note">票況由 TDX 提供，資訊約每 15–30 秒更新</span>
-      </div>
+      <div class="search-foot"><span id="route-summary">志學 → 鳳山｜準備查詢</span><span>資料查詢約需數秒，餘票以台鐵訂票系統為準。</span></div>
     </section>
 
-    <section class="card calculator-card" aria-labelledby="calc-title">
-      <div class="calc-head">
-        <div>
-          <p class="section-kicker">02 / 開賣提醒</p>
-          <h2 id="calc-title">28 天開賣時間</h2>
-          <p id="calc-date-summary" class="calc-subtitle">搭乘日期：—</p>
+    <section class="schedule-section" aria-labelledby="results-title">
+      <div class="section-heading schedule-heading">
+        <div class="section-index">02 <span>/ 班次</span></div>
+        <div class="heading-copy">
+          <h2 id="results-title">列車時刻</h2>
+          <p id="results-summary">正在載入班次...</p>
         </div>
-        <span id="booking-status-badge" class="booking-badge">計算中…</span>
-      </div>
-      <div class="calc-grid">
-        <div class="calc-box">
-          <span class="calc-label">一般車票開賣</span>
-          <strong id="first-open-time" class="calc-value">--</strong>
-          <p id="first-open-note" class="calc-note">—</p>
-        </div>
-        <div class="calc-box highlight">
-          <span class="calc-label">連假第二波開賣（適用時）</span>
-          <strong id="second-release-time" class="calc-value">--</strong>
-          <p class="calc-note">一般開賣日後兩天上午 9 點；請以台鐵公告為準。</p>
-        </div>
-      </div>
-      <div class="calc-foot">
-        <p class="calc-tip">開賣時間依台鐵規則推算。連假疏運可能另有公告，訂票前請再確認官方資訊。</p>
-        <button type="button" id="copy-reminder-btn" class="btn btn-outline">複製開賣提醒</button>
-      </div>
-    </section>
-
-    <section class="results-section" aria-labelledby="results-title">
-      <div class="section-head">
-        <div>
-          <p class="section-kicker">03 / 車次列表</p>
-          <h2 id="results-title">查詢結果</h2>
-          <p id="results-summary" class="section-subtitle">選好日期與路線後開始查詢。</p>
-        </div>
-        <span id="data-source-pill" class="source-pill muted">尚未查詢</span>
+        <span id="data-source-pill" class="source-pill muted">等待查詢</span>
       </div>
       <div id="data-source-banner" class="source-banner" hidden></div>
       <div id="train-list" class="train-list" aria-live="polite"></div>
     </section>
 
-    <section class="card watchlist-card" aria-labelledby="watchlist-title">
-      <div class="watchlist-head">
-        <div>
-          <p class="section-kicker">04 / 個人清單</p>
-          <h2 id="watchlist-title">我的候補清單 <span id="watchlist-count" class="count-badge">0</span></h2>
-          <p class="card-desc">收藏想搭的班次，之後回來看看座位狀況。</p>
+    <section class="booking-section" aria-labelledby="calc-title">
+      <div class="booking-intro">
+        <div class="section-index">03 <span>/ 開賣</span></div>
+        <h2 id="calc-title">把開賣日記下來</h2>
+        <p id="calc-date-summary" class="calc-subtitle">乘車日期：--</p>
+        <span id="booking-status-badge" class="booking-badge">計算中...</span>
+      </div>
+      <div class="booking-details">
+        <div class="booking-date first-date">
+          <span class="calc-label">首波開賣</span>
+          <strong id="first-open-time" class="calc-value">--</strong>
+          <p id="first-open-note" class="calc-note">--</p>
         </div>
+        <div class="booking-date second-date">
+          <span class="calc-label">第二波釋票</span>
+          <strong id="second-release-time" class="calc-value">--</strong>
+          <p class="calc-note">開賣後第 2 天 09:00，逾期未付款的車票可能釋出。</p>
+        </div>
+        <div class="booking-bottom">
+          <p class="calc-tip">台鐵一般於乘車前 28 天開放訂票；每週五另開放當週末車票，實際時間請以台鐵公告為準。</p>
+          <button type="button" id="copy-reminder-btn" class="reminder-button">複製行程提醒 <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="watchlist-section" aria-labelledby="watchlist-title">
+      <div class="section-heading watch-heading">
+        <div class="section-index">04 <span>/ 備忘</span></div>
+        <div class="heading-copy">
+          <h2 id="watchlist-title">我的盯票</h2>
+          <p>把想搭的班次留在這裡，狀態和備註只存在這台裝置。</p>
+        </div>
+        <span id="watchlist-count" class="count-badge">0</span>
         <div class="watchlist-actions">
-          <button type="button" id="reset-demo-btn" class="btn btn-ghost btn-sm">載入範例</button>
-          <button type="button" id="clear-watchlist-btn" class="btn btn-danger-ghost btn-sm">清空清單</button>
+          <button type="button" id="reset-demo-btn" class="quiet-button">載入範例</button>
+          <button type="button" id="clear-watchlist-btn" class="quiet-button danger-button">清空</button>
         </div>
       </div>
       <div id="watchlist-container" class="watchlist-container"></div>
@@ -151,8 +160,9 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>資料來源：TDX 運輸資料流通服務。票況可能變動，實際訂位與票價請以台鐵官方系統為準。</p>
-      <p class="footer-sub">東華返鄉列車・給在花蓮求學的你</p>
+      <a class="footer-mark" href="#top">返鄉時刻表<span>.</span></a>
+      <p>班次與座位資訊來自交通部 TDX。實際行車、票價及售票狀況，請以台鐵公告為準。</p>
+      <p class="footer-sub">國立東華大學課程專題</p>
     </div>
   </footer>
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
