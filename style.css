@@ -1887,3 +1887,96 @@ a {
     scroll-behavior: auto !important;
   }
 }
+/* Editorial timetable treatment: paper, ink, and a single railway signal color. */
+:root {
+  --navy: #173c35;
+  --navy-deep: #102d28;
+  --navy-light: #315c50;
+  --navy-soft: #edf1eb;
+  --navy-line: #d7dfd5;
+  --orange: #c64f32;
+  --orange-hover: #a63e27;
+  --orange-soft: #f8eee8;
+  --orange-line: #dfb3a2;
+  --bg: #f4f3ee;
+  --surface: #fffefa;
+  --text: #252923;
+  --text-muted: #72766f;
+  --border: #dfdfd5;
+  --radius: 5px;
+  --radius-sm: 4px;
+  --radius-xs: 3px;
+  --shadow-sm: 0 1px 2px rgba(37, 41, 35, .045);
+  --shadow-md: 0 2px 8px rgba(37, 41, 35, .055);
+  --shadow-lg: 0 3px 12px rgba(37, 41, 35, .07);
+  --hero-gradient: #173c35;
+}
+
+body {
+  background-image: none;
+  line-height: 1.7;
+}
+
+.container { max-width: 1020px; }
+.hero { box-shadow: none; }
+.hero-pattern {
+  background-image: repeating-linear-gradient(90deg, transparent 0 47px, rgba(255,255,255,.075) 47px 48px);
+  mask-image: linear-gradient(90deg, #000, transparent 85%);
+}
+.hero::after {
+  height: 3px;
+  background: repeating-linear-gradient(90deg, #c64f32 0 32px, rgba(255,255,255,.28) 32px 40px);
+}
+.hero-inner { padding-top: 26px; padding-bottom: 28px; }
+.brand-mark {
+  width: 54px; height: 54px; border-radius: 3px;
+  font-size: .88rem; line-height: 1.2; font-weight: 800; letter-spacing: .08em;
+  background: transparent; border: 1px solid rgba(255,255,255,.55); box-shadow: none;
+}
+.brand-copy .eyebrow { letter-spacing: .13em; }
+.brand-copy h1 { font-weight: 800; letter-spacing: .04em; }
+.hero-status { border-radius: 3px; backdrop-filter: none; }
+.main-content { padding-top: 24px; padding-bottom: 46px; }
+.card { box-shadow: var(--shadow-sm); border-color: #deded4; }
+.search-card::before { height: 3px; background: var(--orange); }
+.card h2, .section-head h2 { font-weight: 700; letter-spacing: .015em; }
+.section-kicker {
+  margin-bottom: 5px; color: var(--orange); font-size: .68rem;
+  font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+}
+.quick-routes { gap: 7px; }
+.quick-label { margin-right: 4px; }
+.pill-btn { border-radius: 3px; font-weight: 600; }
+.pill-btn:hover { transform: none; }
+.btn, .swap-btn, select, input { border-radius: 3px; }
+.btn { font-weight: 700; box-shadow: none; }
+.btn-primary { background: var(--orange); }
+.btn-primary:hover { background: var(--orange-hover); transform: none; }
+.swap-btn { width: 38px; height: 38px; }
+.filter-row { align-items: end; }
+.route-foot { border-top-style: solid; }
+.calculator-card {
+  background: var(--surface);
+  border-top: 3px solid var(--navy);
+}
+.booking-badge { border-radius: 3px; }
+.calc-grid { gap: 0; border: 1px solid var(--border); }
+.calc-box { border: 0; border-right: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+.calc-box:last-child { border-right: 0; }
+.calc-box.highlight { background: #f8f5ee; }
+.calc-value { font-weight: 800; }
+.train-list { gap: 10px; }
+.train-card { border-radius: 3px; box-shadow: var(--shadow-sm); animation: none; }
+.train-card:hover { transform: none; box-shadow: var(--shadow-md); }
+.watchlist-card { background: var(--surface); }
+.count-badge { border-radius: 3px; }
+.source-pill { border-radius: 3px; }
+.site-footer { background: transparent; }
+
+@media (max-width: 700px) {
+  .hero-inner { padding-top: 22px; padding-bottom: 23px; }
+  .main-content { padding-top: 16px; }
+  .calc-grid { display: grid; }
+  .calc-box { border-right: 0; border-bottom: 1px solid var(--border); }
+  .calc-box:last-child { border-bottom: 0; }
+}
