@@ -1,4 +1,4 @@
-const PROXY_API_URL = "你的_CLOUDFLARE_WORKER_網址";
+const PROXY_API_URL = "https://ndhu-tra-proxy.411587035.workers.dev";
 
 /* ============================================================================
  * 東華返鄉快車｜前端主程式

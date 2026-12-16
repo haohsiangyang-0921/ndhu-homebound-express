@@ -551,14 +551,66 @@ function buildTimetablePath(origin, destination, date) {
   return `/v3/Rail/TRA/DailyTrainTimetable/OD/${origin}/to/${destination}/${date}?$format=JSON&$top=1000`;
 }
 
-function buildSeatPath(origin, destination, date) {
-  return `/v3/Rail/TRA/AvailableSeatStatus/TrainDate/${date}/OD/${origin}/to/${destination}/DepartureTime/0000/to/2359?$format=JSON&$top=1000`;
+// TDX 餘票 API 限制：單次 DepartureTime 區段不可超過 8 小時。
+// 因此拆成三個 7 小時 59 分的區段，完整覆蓋 00:00–23:59。
+const SEAT_TIME_WINDOWS = [
+  { from: "0000", to: "0759" },
+  { from: "0800", to: "1559" },
+  { from: "1600", to: "2359" },
+];
+
+function buildSeatPath(origin, destination, date, from = "0000", to = "0759") {
+  return `/v3/Rail/TRA/AvailableSeatStatus/TrainDate/${date}/OD/${origin}/to/${destination}/DepartureTime/${from}/to/${to}?$format=JSON&$top=1000`;
 }
 
 function buildSingleTrainSeatPath(origin, destination, date, trainNo) {
   return `/v3/Rail/TRA/AvailableSeatStatus/TrainDate/${date}/TrainNo/${encodeURIComponent(
     trainNo
   )}/OD/${origin}/to/${destination}?$format=JSON`;
+}
+
+async function fetchSeatStatusesAllDay(origin, destination, date, token, env) {
+  const results = await Promise.allSettled(
+    SEAT_TIME_WINDOWS.map((window) =>
+      fetchTdxJson(
+        buildSeatPath(origin, destination, date, window.from, window.to),
+        token,
+        env,
+        18000
+      )
+    )
+  );
+
+  const seatMap = new Map();
+  let succeeded = 0;
+  let firstError = null;
+  let updateTime = "";
+
+  for (const result of results) {
+    if (result.status !== "fulfilled") {
+      if (!firstError) firstError = result.reason;
+      continue;
+    }
+    succeeded += 1;
+    const payload = result.value;
+    if (payload?.UpdateTime && String(payload.UpdateTime) > updateTime) {
+      updateTime = payload.UpdateTime;
+    }
+    for (const [trainNo, record] of parseSeatStatuses(payload)) {
+      seatMap.set(trainNo, record);
+    }
+  }
+
+  if (succeeded === 0) {
+    throw firstError || new Error("TDX 餘票查詢失敗");
+  }
+
+  return {
+    seatMap,
+    updateTime,
+    totalWindows: SEAT_TIME_WINDOWS.length,
+    succeededWindows: succeeded,
+  };
 }
 
 /* ============================================================================
@@ -990,7 +1042,7 @@ async function handleFullQuery(env, origin, destination, date, refresh) {
   const [timetableResult, seatResult] = await Promise.allSettled([
     fetchTdxJson(buildTimetablePath(origin, destination, date), token, env, 14000),
     shouldFetchSeat
-      ? fetchTdxJson(buildSeatPath(origin, destination, date), token, env, 20000)
+      ? fetchSeatStatusesAllDay(origin, destination, date, token, env)
       : Promise.resolve(null),
   ]);
 
@@ -1006,7 +1058,8 @@ async function handleFullQuery(env, origin, destination, date, refresh) {
 
   let seatIsMock = false;
   let warning = "";
-  let seatPayload = null;
+  let seatUpdatedAt = "";
+  let seatDataAvailable = false;
 
   if (!shouldFetchSeat) {
     applyNoSeatStatuses(
@@ -1018,8 +1071,10 @@ async function handleFullQuery(env, origin, destination, date, refresh) {
     warning = `台鐵即時餘票暫時無法取得，已以模擬狀態顯示（${seatResult.reason.message}）。`;
     applyMockSeatStatuses(trains, date, origin, destination);
   } else {
-    seatPayload = seatResult.value;
-    const seatMap = parseSeatStatuses(seatPayload);
+    const seatData = seatResult.value;
+    const seatMap = seatData.seatMap;
+    seatUpdatedAt = seatData.updateTime || "";
+    seatDataAvailable = true;
 
     for (const train of trains) {
       if (!train.isReserved) {
@@ -1062,8 +1117,8 @@ async function handleFullQuery(env, origin, destination, date, refresh) {
     extra: {
       timetableUpdatedAt:
         timetablePayload?.UpdateTime || new Date().toISOString(),
-      seatUpdatedAt: seatPayload?.UpdateTime || "",
-      seatDataAvailable: Boolean(seatPayload),
+      seatUpdatedAt,
+      seatDataAvailable,
       degraded: seatIsMock,
     },
   });
