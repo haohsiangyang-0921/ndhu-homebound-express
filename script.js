@@ -16,6 +16,7 @@ const PROXY_API_URL = "https://ndhu-tra-proxy.411587035.workers.dev";
 const STORAGE_KEYS = {
   route: 'ndhu_tra_route_v3',
   watchlist: 'ndhu_tra_watchlist_v3',
+  guideSeen: 'ndhu_tra_guide_seen_v1',
 };
 
 const OFFICIAL_BOOKING_URL =
@@ -457,6 +458,9 @@ const resetDemoBtn = document.getElementById('reset-demo-btn');
 const clearWatchlistBtn = document.getElementById('clear-watchlist-btn');
 
 const toastContainer = document.getElementById('toast-container');
+const guideModal = document.getElementById('guide-modal');
+const guideCloseBtn = document.getElementById('guide-close-btn');
+const guideDoneBtn = document.getElementById('guide-done-btn');
 
 /* ============================================================================
  * 狀態
@@ -1940,6 +1944,53 @@ async function copyReminder() {
 }
 
 /* ============================================================================
+ * 新手教學彈窗
+ * ==========================================================================*/
+function markGuideSeen() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.guideSeen, '1');
+  } catch (_) {
+    // ignore
+  }
+}
+
+function isFirstGuideVisit() {
+  try {
+    return !localStorage.getItem(STORAGE_KEYS.guideSeen);
+  } catch (_) {
+    return false;
+  }
+}
+
+function openGuideModal() {
+  if (!guideModal) return;
+
+  if (!guideModal.open) {
+    if (typeof guideModal.showModal === 'function') {
+      guideModal.showModal();
+    } else {
+      guideModal.setAttribute('open', '');
+    }
+  }
+
+  const inner = guideModal.querySelector('.guide-modal-inner');
+  if (inner) inner.scrollTop = 0;
+  document.body.classList.add('modal-open');
+  markGuideSeen();
+}
+
+function closeGuideModal() {
+  if (!guideModal) return;
+
+  if (typeof guideModal.close === 'function') {
+    if (guideModal.open) guideModal.close();
+  } else {
+    guideModal.removeAttribute('open');
+  }
+  document.body.classList.remove('modal-open');
+}
+
+/* ============================================================================
  * 事件綁定
  * ==========================================================================*/
 function bindEvents() {
@@ -2017,6 +2068,20 @@ function bindEvents() {
     copyBtn.addEventListener('click', async () => {
       const success = await copyText(copyBtn.dataset.copy || '');
       showToast(success ? '已複製' : '複製失敗，請手動選取文字', success ? 'success' : 'error');
+    });
+  }
+
+  if (guideModal) {
+    for (const openBtn of document.querySelectorAll('[data-open-guide]')) {
+      openBtn.addEventListener('click', openGuideModal);
+    }
+    guideCloseBtn?.addEventListener('click', closeGuideModal);
+    guideDoneBtn?.addEventListener('click', closeGuideModal);
+    guideModal.addEventListener('click', (event) => {
+      if (event.target === guideModal) closeGuideModal();
+    });
+    guideModal.addEventListener('close', () => {
+      document.body.classList.remove('modal-open');
     });
   }
 
@@ -2136,6 +2201,8 @@ function init() {
   renderSourceDisplay();
 
   bindEvents();
+
+  if (isFirstGuideVisit()) openGuideModal();
 }
 
 init();

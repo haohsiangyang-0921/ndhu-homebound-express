@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="site-header">
@@ -24,6 +24,7 @@
         <a href="#watchlist-title">我的盯票</a>
       </nav>
       <span id="hero-status" class="hero-status"><span class="status-dot"></span>準備查詢</span>
+      <button type="button" id="guide-open-btn" class="guide-open-btn" data-open-guide aria-label="開啟新手教學">教學</button>
     </div>
   </header>
 
@@ -161,9 +162,20 @@
       </div>
       <div id="watchlist-container" class="watchlist-container"></div>
     </section>
+  </main>
 
-    <section class="guide-section" aria-labelledby="guide-title">
-      <div class="section-heading">
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="footer-mark" href="#top">返鄉時刻表<span>.</span></a>
+      <p>班次與座位資訊來自交通部 TDX。實際行車、票價及售票狀況，請以台鐵公告為準。</p>
+      <p class="footer-sub">國立東華大學課程專題 · <button type="button" class="footer-guide-btn" data-open-guide>新手教學</button></p>
+    </div>
+  </footer>
+
+  <dialog id="guide-modal" class="guide-modal" aria-labelledby="guide-title">
+    <button type="button" id="guide-close-btn" class="guide-close-btn" aria-label="關閉教學">×</button>
+    <div class="guide-modal-inner">
+      <div class="section-heading guide-modal-heading">
         <div class="section-index">05 <span>/ 教學</span></div>
         <div class="heading-copy">
           <h2 id="guide-title">用自己的 TDX 金鑰</h2>
@@ -210,22 +222,18 @@
             <code>const PROXY_API_URL = "https://你的-worker.workers.dev";</code>
             <button type="button" class="copy-chip" data-copy='const PROXY_API_URL = "https://你的-worker.workers.dev";'>複製</button>
           </div>
-          <p>把專案 fork 到自己的 GitHub，改好後開啟 GitHub Pages 就完成了。若畫面還是舊的，把 <code>index.html</code> 的 <code>script.js?v=7</code> 版本號加一即可。</p>
+          <p>把專案 fork 到自己的 GitHub，改好後開啟 GitHub Pages 就完成了。若畫面還是舊的，把 <code>index.html</code> 裡 <code>script.js?v=</code> 後面的數字加一即可。</p>
         </li>
       </ol>
 
-      <p class="guide-foot">卡住時可以先看 <code>/health</code> 的 <code>configured</code> 是否為 <code>true</code>；完整文字步驟與 API 說明也放在專案的 <code>README.md</code>。</p>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <a class="footer-mark" href="#top">返鄉時刻表<span>.</span></a>
-      <p>班次與座位資訊來自交通部 TDX。實際行車、票價及售票狀況，請以台鐵公告為準。</p>
-      <p class="footer-sub">國立東華大學課程專題 · <a href="#guide-title">新手教學</a></p>
+      <div class="guide-modal-foot">
+        <p class="guide-foot">卡住時可以先看 <code>/health</code> 的 <code>configured</code> 是否為 <code>true</code>；完整文字步驟與 API 說明也放在專案的 <code>README.md</code>。</p>
+        <button type="button" id="guide-done-btn" class="guide-done-btn">我知道了</button>
+      </div>
     </div>
-  </footer>
+  </dialog>
+
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
-  <script src="script.js?v=7"></script>
+  <script src="script.js?v=8"></script>
 </body>
 </html>
