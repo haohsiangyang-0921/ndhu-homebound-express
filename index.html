@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="site-header">
@@ -161,16 +161,71 @@
       </div>
       <div id="watchlist-container" class="watchlist-container"></div>
     </section>
+
+    <section class="guide-section" aria-labelledby="guide-title">
+      <div class="section-heading">
+        <div class="section-index">05 <span>/ 教學</span></div>
+        <div class="heading-copy">
+          <h2 id="guide-title">用自己的 TDX 金鑰</h2>
+          <p>不想跟大家共用額度？跟著做，就能部署一份自己的版本。</p>
+        </div>
+      </div>
+
+      <div class="guide-intro">
+        <p><strong>為什麼要自己部署？</strong>這個網站目前共用一組 TDX 金鑰，查詢次數有限。申請自己的免費 TDX 金鑰，放進自己的 Cloudflare Worker，就不會消耗別人的額度。</p>
+      </div>
+
+      <div class="guide-flow" aria-hidden="true">
+        <span>申請 TDX 金鑰</span><i>→</i><span>部署 Worker</span><i>→</i><span>設定 Secret</span><i>→</i><span>改前端網址</span>
+      </div>
+
+      <ol class="guide-steps">
+        <li class="guide-step">
+          <div class="guide-step-head"><span class="guide-num">01</span><h3>申請 TDX 金鑰</h3></div>
+          <p>到 <a href="https://tdx.transportdata.tw/" target="_blank" rel="noopener noreferrer">TDX 運輸資料流通服務</a> 註冊會員並登入，在會員專區建立 API 金鑰，記下 <code>Client ID</code> 和 <code>Client Secret</code>。</p>
+          <p class="guide-warn">金鑰只放在 Cloudflare 的 Secret，不要寫進前端檔案，也不要上傳到 GitHub。</p>
+        </li>
+        <li class="guide-step">
+          <div class="guide-step-head"><span class="guide-num">02</span><h3>部署自己的 Worker</h3></div>
+          <p>登入 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard</a>，到 <strong>Workers &amp; Pages</strong> 建立一個 Worker。打開 <strong>Edit code</strong>，把專案裡 <code>worker.js</code> 的全部內容貼上並部署。</p>
+          <p>如果習慣用指令，也可以在專案資料夾執行：</p>
+          <div class="guide-code">
+            <code>npx wrangler login<br>npx wrangler deploy</code>
+            <button type="button" class="copy-chip" data-copy="npx wrangler login&#10;npx wrangler deploy">複製</button>
+          </div>
+        </li>
+        <li class="guide-step">
+          <div class="guide-step-head"><span class="guide-num">03</span><h3>把金鑰設成 Secret</h3></div>
+          <p>回到 Worker 頁面，到 <strong>Settings</strong> → <strong>Variables and Secrets</strong> 新增兩個變數，再按 <strong>Save and deploy</strong>：</p>
+          <div class="guide-vars">
+            <div><code>TDX_CLIENT_ID</code><span>填入你的 Client ID</span></div>
+            <div><code>TDX_CLIENT_SECRET</code><span>填入 Client Secret，類型選 Secret</span></div>
+          </div>
+          <p>打開你的 <code>https://你的-worker.workers.dev/health</code>，看到 <code>"configured": true</code> 就代表設定成功。</p>
+        </li>
+        <li class="guide-step">
+          <div class="guide-step-head"><span class="guide-num">04</span><h3>換成你的 Worker 網址</h3></div>
+          <p>打開 <code>script.js</code>，把第一行改成剛剛部署好的 Worker 網址（結尾不用加斜線）：</p>
+          <div class="guide-code">
+            <code>const PROXY_API_URL = "https://你的-worker.workers.dev";</code>
+            <button type="button" class="copy-chip" data-copy='const PROXY_API_URL = "https://你的-worker.workers.dev";'>複製</button>
+          </div>
+          <p>把專案 fork 到自己的 GitHub，改好後開啟 GitHub Pages 就完成了。若畫面還是舊的，把 <code>index.html</code> 的 <code>script.js?v=7</code> 版本號加一即可。</p>
+        </li>
+      </ol>
+
+      <p class="guide-foot">卡住時可以先看 <code>/health</code> 的 <code>configured</code> 是否為 <code>true</code>；完整文字步驟與 API 說明也放在專案的 <code>README.md</code>。</p>
+    </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
       <a class="footer-mark" href="#top">返鄉時刻表<span>.</span></a>
       <p>班次與座位資訊來自交通部 TDX。實際行車、票價及售票狀況，請以台鐵公告為準。</p>
-      <p class="footer-sub">國立東華大學課程專題</p>
+      <p class="footer-sub">國立東華大學課程專題 · <a href="#guide-title">新手教學</a></p>
     </div>
   </footer>
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
-  <script src="script.js?v=6"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>

@@ -2013,6 +2013,13 @@ function bindEvents() {
 
   copyReminderBtn.addEventListener('click', copyReminder);
 
+  for (const copyBtn of document.querySelectorAll('.copy-chip[data-copy]')) {
+    copyBtn.addEventListener('click', async () => {
+      const success = await copyText(copyBtn.dataset.copy || '');
+      showToast(success ? '已複製' : '複製失敗，請手動選取文字', success ? 'success' : 'error');
+    });
+  }
+
   trainListEl.addEventListener('click', (event) => {
     const refreshBtn = event.target.closest('.refresh-seat-btn');
     if (refreshBtn) {
