@@ -245,6 +245,8 @@ const refreshAllBtn = document.getElementById('refresh-all-btn');
 const quickPillBtns = Array.from(document.querySelectorAll('.pill-btn'));
 
 const routeSummaryEl = document.getElementById('route-summary');
+const asideRouteEl = document.getElementById('aside-route');
+const asideNoteEl = document.getElementById('aside-note');
 const heroStatusEl = document.getElementById('hero-status');
 
 const calcDateSummaryEl = document.getElementById('calc-date-summary');
@@ -596,6 +598,19 @@ function updateRouteSummary() {
   routeSummaryEl.textContent = `${originName} ➔ ${destinationName}｜${formatDateWithWeekday(
     state.date
   )}`;
+
+  if (asideRouteEl) {
+    asideRouteEl.innerHTML = `${escapeHtml(originName)}站 <b>—</b> ${escapeHtml(destinationName)}站`;
+  }
+  if (asideNoteEl) {
+    if (state.destination === '6240') {
+      asideNoteEl.textContent = `回到東華的路，從${originName}開始`;
+    } else if (state.origin === '6240') {
+      asideNoteEl.textContent = `回家的路，從志學前往${destinationName}`;
+    } else {
+      asideNoteEl.textContent = `從${originName}出發前往${destinationName}，先把行程安排好`;
+    }
+  }
 }
 
 function renderSearchPrompt() {
