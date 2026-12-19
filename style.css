@@ -71,13 +71,16 @@ a { color: inherit; }
 .intro-text { max-width: 430px; margin: 20px 0 0; color: var(--muted); font-size: .97rem; line-height: 1.9; }
 .intro-aside { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 30px 0 30px 30px; border-left: 1px solid var(--line); }
 .aside-kicker { color: #96978d; font: 500 .64rem var(--mono); letter-spacing: .14em; }
-.route-sketch { display: flex; align-items: center; gap: 8px; width: 100%; margin: 19px 0 12px; }
-.route-point { width: 10px; height: 10px; flex: 0 0 10px; border: 2px solid var(--red); border-radius: 50%; background: var(--paper); }
-.point-end { background: var(--red); }
-.route-dash { flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--line-dark) 0 5px, transparent 5px 10px); }
-.aside-route { font-size: .92rem; font-weight: 700; }
+.taiwan-map { display: block; width: 160px; max-width: 100%; height: auto; margin: 14px auto 12px; overflow: visible; }
+.taiwan-island { fill: #eeece1; stroke: var(--line-dark); stroke-width: 1; stroke-linejoin: round; }
+.map-route-line { fill: none; stroke: var(--red); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .75; }
+.map-origin { fill: var(--paper); stroke: var(--red); stroke-width: 2; }
+.map-destination { fill: var(--red); stroke: var(--paper); stroke-width: 1.5; }
+.map-pulse { fill: none; stroke: var(--red); stroke-width: 1; opacity: .55; transform-box: fill-box; transform-origin: center; animation: map-pulse 2.4s ease-out infinite; }
+@keyframes map-pulse { 0% { transform: scale(.6); opacity: .65; } 70%, 100% { transform: scale(2.2); opacity: 0; } }
+.aside-route { font-size: .92rem; font-weight: 700; text-align: center; }
 .aside-route b { padding: 0 5px; color: var(--red); font-weight: 500; }
-.aside-note { margin-top: 3px; color: #92958b; font-size: .76rem; }
+.aside-note { margin-top: 3px; color: #92958b; font-size: .76rem; text-align: center; }
 
 /* Section headings */
 .search-section, .schedule-section, .booking-section, .watchlist-section { margin-top: 55px; }

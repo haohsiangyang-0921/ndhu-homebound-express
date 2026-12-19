@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="site-header">
@@ -36,8 +36,14 @@
         <p class="intro-text">查台鐵班次、看座位狀態，也記下開賣的日子。出發前，先把回家的路安排好。</p>
       </div>
       <div class="intro-aside" aria-hidden="true">
-        <span class="aside-kicker">HUALIEN · TAIWAN</span>
-        <div class="route-sketch"><span class="route-point point-start"></span><span class="route-dash"></span><span class="route-point point-end"></span></div>
+        <span class="aside-kicker">TAIWAN · RAILWAY</span>
+        <svg class="taiwan-map" viewBox="0 0 200 300" focusable="false" role="presentation">
+          <path class="taiwan-island" d="M163.66 42.72 L157.69 50.26 L156.48 56.3 L157.46 62.57 L157.07 66.95 L158.01 68.65 L161.92 70.63 L158.95 71.23 L160.05 74.38 L159.81 75.93 L158.17 76.86 L158.89 79.86 L154.53 83.72 L154.59 86.49 L152.97 91.67 L154 93.5 L149 99.11 L148.56 100.65 L146.02 102.7 L144.46 107.71 L142 111.91 L143.58 116.81 L142.27 119.38 L137.09 142.33 L135.76 145.04 L131.46 170.04 L127.59 177.05 L126.95 185.69 L125.61 188.45 L123.12 190.62 L119.65 200.45 L116.46 205.32 L111.72 209.64 L111.72 212.89 L110.78 214.76 L100.01 224.35 L97.26 230.25 L94.14 234.71 L92.3 242.79 L89.29 249.04 L89.13 272.02 L88 275.73 L85.97 277.45 L86.31 284 L85.06 282.1 L81.02 279.67 L78.83 279.13 L78.1 281.63 L76.15 280.53 L76.44 277.92 L74.79 274.66 L74.91 270.18 L75.9 267.47 L70.41 253.07 L66.66 246.83 L62.91 244.2 L62.47 242.79 L55.3 238.23 L52.95 238.11 L49.35 235.27 L46 230.49 L49.53 234.78 L49.11 232.73 L48.06 230.73 L43.15 225.54 L42.7 224.23 L43.61 221.81 L43.19 220.2 L39.82 213.66 L40.07 209.92 L38.05 206.4 L37.2 200.88 L35.62 198.78 L36.93 197.84 L37.66 196.16 L37.37 194.71 L35.62 194.45 L34.5 196.65 L33.59 196.61 L33.14 193.37 L32.01 192.88 L30.11 194.45 L29.31 193.76 L29.62 191.21 L32.3 190.37 L32.59 189.53 L29.62 188.45 L29.62 187.91 L31.78 187.89 L29.62 185.25 L29.8 184.14 L31.61 182.8 L31.01 180.82 L33.21 174.51 L34.35 173.85 L33.32 173.16 L33.76 172.03 L36.11 171.69 L35.88 170.81 L34.08 171.1 L34.07 170.18 L34.75 168.62 L37.25 168.56 L35.09 163.45 L35.62 161.9 L34.78 161.49 L36.74 158.28 L34.38 158.43 L34.32 156.02 L35.59 154.6 L35.73 146.67 L37.7 141.85 L38.69 136.66 L41.24 132.42 L42.78 131.24 L44 127.63 L46.52 124.97 L50.74 114.98 L53.29 113 L53.79 111.43 L55.2 110.32 L55.94 105.94 L61.11 99.72 L62.47 94.58 L65.04 90.14 L65.82 87.42 L72.41 79.66 L76.28 69.91 L78.15 69.36 L81.79 65.25 L85.32 65.22 L85.05 63.72 L86.83 61.68 L87.57 59.61 L88.56 59.11 L91.31 53.28 L90.81 51.7 L92.53 47.9 L94.53 46.3 L95.28 43.49 L98.3 38.72 L102.21 34.79 L107.3 33.14 L113.22 29.96 L121.88 28.42 L125.4 26.26 L127.83 26.45 L129.12 28.35 L130.08 27.96 L126.63 24.29 L126.88 23.55 L131.39 18.02 L137.09 16 L140.07 16.35 L141.31 17.27 L145.07 23.16 L147.59 22.89 L147.01 24.56 L149 26.34 L163.61 30.33 L163.24 33.54 L164.64 37.02 L168.15 37.1 L170.89 38.62 L165.19 41.42 Z"/>
+          <path class="map-route-line" id="map-route-line" d="M136.34 125.31 L51.25 226.42"/>
+          <circle class="map-pulse" id="map-origin-pulse" cx="136.34" cy="125.31" r="7"/>
+          <circle class="map-origin" id="map-origin-dot" cx="136.34" cy="125.31" r="4"/>
+          <circle class="map-destination" id="map-destination-dot" cx="51.25" cy="226.42" r="4"/>
+        </svg>
         <span class="aside-route" id="aside-route">志學站 <b>—</b> 鳳山站</span>
         <span class="aside-note" id="aside-note">回家的路，從志學前往鳳山</span>
       </div>
@@ -234,6 +240,6 @@
   </dialog>
 
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
-  <script src="script.js?v=9"></script>
+  <script src="script.js?v=10"></script>
 </body>
 </html>
