@@ -368,6 +368,7 @@ body.modal-open { overflow: hidden; }
   .station-name { font-size: .68rem; }
   .train-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   .train-actions .btn { min-height: 36px; }
+  .train-actions .add-calendar-btn { grid-column: 1 / -1; }
   .official-link, .free-seat-note { grid-column: 1 / -1; }
   .booking-section { grid-template-columns: 1fr; gap: 20px; padding: 20px 16px; }
   .booking-intro { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; }

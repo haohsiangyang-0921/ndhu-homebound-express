@@ -655,6 +655,124 @@ function formatIsoTime(isoString) {
 }
 
 /* ============================================================================
+ * 日曆匯出（iCalendar .ics）
+ * ==========================================================================*/
+function formatIcsUtcDateTime(dateString, time) {
+  const [year, month, day] = String(dateString).split('-').map(Number);
+  const [hour, minute] = String(time).split(':').map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day, hour - 8, minute, 0));
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${utc.getUTCFullYear()}${pad(utc.getUTCMonth() + 1)}${pad(utc.getUTCDate())}T${pad(
+    utc.getUTCHours()
+  )}${pad(utc.getUTCMinutes())}00Z`;
+}
+
+function escapeIcsText(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+function foldIcsLine(line) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  let chunk = '';
+  let byteCount = 0;
+
+  for (const char of String(line)) {
+    const charBytes = encoder.encode(char).length;
+    if (byteCount + charBytes > 75) {
+      chunks.push(chunk);
+      chunk = ` ${char}`;
+      byteCount = 1 + charBytes;
+    } else {
+      chunk += char;
+      byteCount += charBytes;
+    }
+  }
+  chunks.push(chunk);
+  return chunks.join('\r\n');
+}
+
+function buildTrainIcs(train) {
+  const travelDate = state.date;
+  const originName = getStationName(state.origin);
+  const destinationName = getStationName(state.destination);
+  const arrivalDate = train.arrNextDay ? addDaysToDateString(travelDate, 1) : travelDate;
+  const seat = getSeatPresentation(train);
+  const arrivalSuffix = train.arrNextDay ? '（翌日）' : '';
+  const summary = `${train.trainNo} 次 ${train.trainType}｜${originName} → ${destinationName}`;
+  const location = `${originName}站 → ${destinationName}站`;
+  const description = [
+    `車次：${train.trainNo} 次`,
+    `車種：${train.trainType}`,
+    `路線：${originName}站 → ${destinationName}站`,
+    `時間：${train.dep} → ${train.arr}${arrivalSuffix}`,
+    `車程：${train.duration}`,
+    `座位狀態：${seat.text}`,
+    train.via ? `行經：${train.via}` : '',
+    `乘車日期：${formatDateWithWeekday(travelDate)}`,
+    `台鐵訂票：${OFFICIAL_BOOKING_URL}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z');
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//NDHU Homebound Express//TRA Itinerary//ZH-TW',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:ndhu-tra-${travelDate}-${train.trainNo}-${state.origin}-${state.destination}@homebound-express`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${formatIcsUtcDateTime(travelDate, train.dep)}`,
+    `DTEND:${formatIcsUtcDateTime(arrivalDate, train.arr)}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    `LOCATION:${escapeIcsText(location)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    `URL:${OFFICIAL_BOOKING_URL}`,
+    'STATUS:CONFIRMED',
+    'TRANSP:OPAQUE',
+    'BEGIN:VALARM',
+    'TRIGGER:-PT2H',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcsText(`${train.dep} ${originName}站出發：${train.trainNo} 次`)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}
+
+function downloadTrainIcs(train) {
+  try {
+    const content = buildTrainIcs(train);
+    const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `TRA_${state.date}_${String(train.trainNo).replace(/[^\w-]/g, '')}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已下載日曆檔，打開即可加入行程', 'success');
+    return true;
+  } catch (_) {
+    showToast('產生日曆檔失敗，請再試一次', 'error');
+    return false;
+  }
+}
+
+/* ============================================================================
  * Toast 與剪貼簿
  * ==========================================================================*/
 function showToast(message, type = 'info') {
@@ -1461,6 +1579,11 @@ function renderTrainCard(train) {
           查餘票
         </button>
         ${watchButton}
+        <button type="button" class="btn btn-secondary add-calendar-btn" data-train-no="${escapeHtml(
+          train.trainNo
+        )}" aria-label="將 ${escapeHtml(train.trainNo)} 次行程加入日曆" title="下載 .ics 檔，可匯入 Google／Apple／Outlook 日曆">
+          加入日曆
+        </button>
         <a class="official-link" href="${OFFICIAL_BOOKING_URL}" target="_blank" rel="noopener noreferrer">
           台鐵官網訂票 ↗
         </a>
@@ -2086,6 +2209,14 @@ function bindEvents() {
   }
 
   trainListEl.addEventListener('click', (event) => {
+    const calendarBtn = event.target.closest('.add-calendar-btn');
+    if (calendarBtn) {
+      event.preventDefault();
+      const train = state.trains.find((item) => item.trainNo === calendarBtn.dataset.trainNo);
+      if (train) downloadTrainIcs(train);
+      return;
+    }
+
     const refreshBtn = event.target.closest('.refresh-seat-btn');
     if (refreshBtn) {
       event.preventDefault();
